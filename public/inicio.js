@@ -4,7 +4,7 @@ inicio();
 
 /* ---------- aviso de actualización ---------- */
 // al publicar cambios, subí este número y poné el mismo en public/version.txt
-const VERSION = "7";
+const VERSION = "8";
 async function revisarVersion() {
   // no interrumpe un cobro ni un escaneo en curso
   if ($("#actualizacion") || $("#cobro") || camara) return;

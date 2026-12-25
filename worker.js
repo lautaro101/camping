@@ -89,6 +89,17 @@ const deHoy = async (env, id) => {
   return (await env.DB.prepare(q).bind(...(id ? [desde, id] : [desde])).all()).results;
 };
 
+// cuánto correspondía cobrar según las personas declaradas; null si no se puede saber
+function calcular(P, p, c, general) {
+  if (!c) return null;
+  const n = v => Math.min(plata(v), 200), T = P.general[c.tarifa], R = P.reglas;
+  const menores = n(c.menor) + (R.bebesGratis ? 0 : n(c.bebe));
+  if (general) return T ? T.adulto * n(c.adulto) + T.menor * menores + P.general.auto * n(c.autos) : null;
+  const cat = p && P.categorias.find(x => x.id === p.categoria);
+  const g = cat && (R.familiaGeneral && JSON.parse(p.familia).length ? T : cat);
+  return g ? cat.adulto * (c.titular ? 1 : 0) + g.adulto * n(c.adulto) + g.menor * menores + P.invitado * n(c.invitados) + cat.auto * n(c.autos) : null;
+}
+
 const rutas = {
   persona: {
     async yo(b, env, ctx, s) {
@@ -189,9 +200,12 @@ const rutas = {
       if (!id) return error("Pedido inválido.");
       const fecha = f > ahora - 30 * DIA && f <= ahora + 600000 ? f : ahora;
       const p = general ? null : await persona(env, "id", id);
-      const nombre = general ? "Público general" : (p ? p.apellido + ", " + p.nombre : txt(b.nombre, 130)) + (p?.estado === "aprobada" ? "" : " (REVISAR: ya no está habilitada)");
+      let nombre = general ? "Público general" : (p ? p.apellido + ", " + p.nombre : txt(b.nombre, 130)) + (p?.estado === "aprobada" ? "" : " (REVISAR: ya no está habilitada)");
       const van = (Array.isArray(b.acompanan) ? b.acompanan : []).slice(0, 12).map(x => txt(x, 80)).filter(Boolean).join(", ");
       const total = plata(b.total), medio = !total ? "sin cargo" : b.medio === "transferencia" ? "transferencia" : "efectivo";
+      const debia = calcular(await precios(env), p, b.calc, general);
+      if (debia === null) nombre += " (REVISAR: total sin verificar)";
+      else if (debia !== total) nombre += " (REVISAR: se cobró $" + total + " y correspondía $" + debia + ")";
       // si el mismo ingreso se manda dos veces, queda una sola vez
       await env.DB.prepare("INSERT INTO ingresos (persona,nombre,dni,acompanan,fecha,total,medio,detalle,cantidad) SELECT ?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM ingresos WHERE persona = ? AND fecha = ?)")
         .bind(id, nombre, general ? "" : p ? p.dni : soloNum(b.dni), van, fecha, total, medio, txt(b.detalle, 300), Math.min(plata(b.cantidad), 200), id, fecha).run();

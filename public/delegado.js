@@ -30,7 +30,10 @@ async function panel() {
       if (a === "borrar") { if (!confirm("¿Borrar a esta persona y sus datos?")) return; await api("borrar", { id }); }
       else { if (a !== "aprobada" && !confirm("¿Seguro?")) return; await api("estado", { id, estado: a, categoria: caja.querySelector("[data-cat]").value }); }
       panel();
-    } catch (x) { avisoError(x); }
+    } catch (x) {
+      const m = caja.querySelector("[role=alert]") || caja.appendChild(Object.assign(document.createElement("p"), { role: "alert" }));
+      m.setAttribute("role", "alert"); m.style.cssText = "color:var(--mal);font-weight:600"; m.textContent = x.message;
+    }
   };
   $("#lista").onchange = async e => {
     if (!e.target.matches("[data-cat]")) return;

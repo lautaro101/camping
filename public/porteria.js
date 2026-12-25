@@ -86,7 +86,9 @@ async function escanear(boton) {
   boton.disabled = true;
   try {
     if (!window.jsQR) await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "jsqr.js"; s.onload = ok; s.onerror = no; document.head.append(s); });
-    camara = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    const video = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    if (!boton.isConnected) return video.getTracks().forEach(t => t.stop());   // ya cambió de pantalla
+    camara = video;
   } catch { boton.disabled = false; throw new Error("No pude abrir la cámara. Dale permiso o buscá por DNI."); }
   const v = $("#video"), c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently: true }), mia = camara;
   v.srcObject = camara; v.hidden = false; await v.play();
@@ -130,6 +132,7 @@ function tarifaHoy(P) {
   const d = new Date(hoy() + "T12:00:00").getDay(), t = d >= 2 && d <= 4 ? "semana" : d === 1 ? reglas(P).lunes || "" : "finde";
   return `<label>Tarifa general<select name="tarifa" required style="display:block;width:100%">${t ? "" : '<option value="">Lunes: elegí la tarifa</option>'}<option value="semana" ${t === "semana" ? "selected" : ""}>Martes a jueves</option><option value="finde" ${t === "finde" ? "selected" : ""}>Viernes a domingo</option></select></label>`;
 }
+const sinComas = n => n.replace(/,/g, "").trim();
 const esDeHoy = i => new Date(i.fecha).toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" }) === hoy();
 // junta los ingresos de hoy de una persona: cuántos entraron, quiénes y cuántos invitados ya usaron
 function resumenHoy(entradas) {
@@ -157,7 +160,7 @@ async function resultado(p) {
   ${H.horas.length ? `<div class="caja" role="alert" style="border:3px solid var(--aviso)"><b style="color:var(--aviso)">Ya ingresó hoy a las ${H.horas.join(" y ")}</b><small>${[H.titular && "Afiliado", ...H.nombres].filter(Boolean).map(esc).join(", ")}${H.invitados ? ". Invitados usados: " + H.invitados : ""}</small></div>` : ""}
   ${!si ? "" : !cat ? '<p class="caja">No tengo su categoría o los precios. El delegado tiene que asignarla; después actualizá con señal.</p>' : `<form id="cobro">
     <div class="caja"><label class="check"><input type="checkbox" name="titular" ${H.titular && R.familiaSola ? "" : "checked"} ${R.familiaSola ? "" : "disabled"}><span>Vino el afiliado</span></label>${R.familiaGeneral && p.familia.length ? tarifaHoy(P) : ""}</div>
-    ${p.familia.length ? `<div class="caja"><h2>Grupo familiar</h2>${p.familia.map((f, i) => `<label>${esc([f.nombre, f.parentesco, ocultar(f.dni)].filter(Boolean).join(" · "))}${H.nombres.has(f.nombre.trim()) ? " <b>(ya entró hoy)</b>" : ""}<select name="f${i}" style="display:block;width:100%"><option value="">No vino</option><option value="adulto">Entra · mayor de 12</option><option value="menor">Entra · 6 a 12 años</option><option value="bebe">Entra · menor de 6${R.bebesGratis ? " (gratis)" : ""}</option></select></label>`).join("")}</div>` : ""}
+    ${p.familia.length ? `<div class="caja"><h2>Grupo familiar</h2>${p.familia.map((f, i) => `<label>${esc([f.nombre, f.parentesco, ocultar(f.dni)].filter(Boolean).join(" · "))}${H.nombres.has(sinComas(f.nombre)) ? " <b>(ya entró hoy)</b>" : ""}<select name="f${i}" style="display:block;width:100%"><option value="">No vino</option><option value="adulto">Entra · mayor de 12</option><option value="menor">Entra · 6 a 12 años</option><option value="bebe">Entra · menor de 6${R.bebesGratis ? " (gratis)" : ""}</option></select></label>`).join("")}</div>` : ""}
     <div class="caja">${cat.invita ? numero("invitados", 'Invitados (máximo <b id="tope"></b>)', P.maxInvitados) : ""}${numero("autos", "Autos", 5)}</div>${pie}</form>`}
   <p class="error"></p><button id="otro">Otra persona</button>`);
   tocar("#otro", porteria);
@@ -169,7 +172,7 @@ async function resultado(p) {
     // quien ya entró hoy no vuelve a sumar cupo, y lo usado se descuenta
     const cuenta = (m, c, b) => m + (R.invitanMenores ? c : 0) + (R.invitanBebes ? b : 0);
     const antes = Math.min(cuenta(H.mayores, H.menores, H.bebes), H.nombres.size + (H.titular ? 1 : 0));
-    const nuevos = van.filter(x => !H.nombres.has(x.nombre.trim())), n = t => nuevos.filter(x => x.tipo === t).length;
+    const nuevos = van.filter(x => !H.nombres.has(sinComas(x.nombre))), n = t => nuevos.filter(x => x.tipo === t).length;
     const cupo = R.porGrupo ? (titular + van.length + antes ? P.maxInvitados : 0) : P.maxInvitados * (antes + cuenta((H.titular ? 0 : titular) + n("adulto"), n("menor"), n("bebe")));
     if (inv) { inv.max = Math.max(cupo - H.invitados, 0); $("#tope").textContent = inv.max; if (+inv.value > +inv.max) inv.value = inv.max; }
     const invitados = cant(f, "invitados"), autos = cant(f, "autos");
@@ -177,7 +180,8 @@ async function resultado(p) {
     const g = R.familiaGeneral && p.familia.length ? P.general[f.elements.tarifa.value] : cat, bebes = R.bebesGratis ? 0 : de("bebe");
     const total = cat.adulto * titular + (g ? g.adulto * de("adulto") + g.menor * (de("menor") + bebes) : 0) + P.invitado * invitados + cat.auto * autos;
     const detalle = [cat.nombre, !titular && "sin el afiliado", "mayores " + (titular + de("adulto")), de("menor") && "6 a 12: " + de("menor"), de("bebe") && "menores de 6: " + de("bebe"), invitados && "invitados " + invitados, autos && "autos " + autos].filter(Boolean).join(" · ");
-    return { total, detalle, cantidad: g ? titular + van.length + invitados : 0, acompanan: van.map(x => x.nombre) };
+    return { total, detalle, cantidad: g ? titular + van.length + invitados : 0, acompanan: van.map(x => sinComas(x.nombre)),
+      calc: { titular, adulto: de("adulto"), menor: de("menor"), bebe: de("bebe"), invitados, autos, tarifa: f.elements.tarifa?.value } };
   }, { id: p.id, nombre: p.apellido + ", " + p.nombre, dni: p.dni });
 }
 function publico() {
@@ -189,7 +193,7 @@ function publico() {
   tocar("#otro", porteria);
   cobro(f => {
     const tarifa = P.general[f.elements.tarifa.value], a = cant(f, "adultos"), m = cant(f, "menores"), b = cant(f, "bebes"), autos = cant(f, "autos");
-    return { total: tarifa ? tarifa.adulto * a + tarifa.menor * (m + (gratis ? 0 : b)) + P.general.auto * autos : 0, cantidad: tarifa ? a + m + b : 0, detalle: ["General", "mayores " + a, m && "6 a 12: " + m, b && "menores de 6: " + b, autos && "autos " + autos].filter(Boolean).join(" · ") };
+    return { calc: { adulto: a, menor: m, bebe: b, autos, tarifa: f.elements.tarifa.value }, total: tarifa ? tarifa.adulto * a + tarifa.menor * (m + (gratis ? 0 : b)) + P.general.auto * autos : 0, cantidad: tarifa ? a + m + b : 0, detalle: ["General", "mayores " + a, m && "6 a 12: " + m, b && "menores de 6: " + b, autos && "autos " + autos].filter(Boolean).join(" · ") };
   }, { general: true });
 }
 
