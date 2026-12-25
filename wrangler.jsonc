@@ -1,0 +1,7 @@
+{
+  "name": "camping",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "d1_databases": [ { "binding": "DB", "database_name": "camping", "database_id": "7578eb6b-c35e-4267-b605-0ef65b672e01" } ]
+}
