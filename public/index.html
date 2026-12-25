@@ -1,5 +1,5 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Camping</title><meta name="theme-color" content="#14532d"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<title>Camping</title><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Camping"><meta name="theme-color" content="#14532d"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{--papel:#f3f6f1;--hoja:#fff;--tinta:#10261c;--gris:#51655a;--linea:#cbdcd2;--verde:#14532d;--ok:#1b7a4f;--mal:#b3261e;--aviso:#8a5a00}
 @media (prefers-color-scheme:dark){:root{--papel:#08231a;--hoja:#0f3226;--tinta:#f4efe0;--gris:#b4c4b6;--linea:#2a5241;--verde:#1f7a45;--ok:#8fdcb4;--mal:#ff9a8a;--aviso:#f0d58e}}
@@ -32,6 +32,18 @@ label[for]{margin:0}
 @keyframes subir{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @keyframes salir{to{opacity:0;visibility:hidden}}
 @media (prefers-reduced-motion:reduce){#splash img,#splash b,#splash small{animation:none}}
+/* celular: se comporta como app */
+.movil{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+.movil body{padding:calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom))}
+.movil button,.movil summary{user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.movil button:active{transform:scale(.97)}
+.movil .pest{position:fixed;left:0;right:0;bottom:0;z-index:5;margin:0;background:var(--hoja);border-top:1px solid var(--linea);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+.movil main:has(.pest){padding-bottom:80px}
+/* PC: el panel usa el ancho de la pantalla */
+.pc main:has(#lista){max-width:1000px}
+.pc #lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0 12px;align-items:start}
+.pc #lista>form{grid-column:1/-1}
+#instalar{max-width:480px;margin:12px auto}
 .inicial{display:grid;place-items:center;font-size:3.5rem;font-weight:800;text-transform:uppercase;color:var(--verde)}
 .carnet{text-align:center;border-top:8px solid var(--verde)}.carnet .qr{width:230px;max-width:100%;background:#fff;padding:12px;border-radius:12px;display:block;margin:10px auto}
 .sello{display:inline-block;border-radius:99px;padding:4px 16px;font-weight:800;color:#fff;background:#8a5a00}.sello.aprobada{background:#1b7a4f}.sello.rechazada,.sello.baja{background:#b3261e}
