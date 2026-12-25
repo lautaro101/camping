@@ -15,6 +15,14 @@ button{cursor:pointer;font-weight:600;width:100%;margin-bottom:8px}button.pri{ba
 small{color:var(--gris);display:block}.error{color:var(--mal);font-weight:600;min-height:1.3em}
 .foto{width:150px;height:150px;object-fit:cover;border-radius:12px;display:block;margin:0 auto 8px;background:var(--linea)}
 .logo{display:block;width:170px;max-width:60%;margin:0 auto 12px;border-radius:16px}
+.portada{text-align:center;margin:12px 0 20px}.portada p{color:var(--gris);margin:0}.portada.chica{margin-top:0}.portada.chica .logo{width:96px}
+.portada~button,form .pri{min-height:54px}
+button.enlace{background:none;border:0;color:var(--gris);text-decoration:underline;margin-top:8px}
+.clave{display:flex;gap:8px;margin:4px 0 10px}.clave input{flex:1;min-width:0}.clave button{width:auto;margin:0}
+label[for]{margin:0}
+.roles{display:flex;gap:8px;margin-bottom:12px}.roles label{flex:1;margin:0;position:relative}.roles input{position:absolute;opacity:0}
+.roles span{display:grid;place-items:center;min-height:48px;border:1px solid var(--linea);border-radius:10px;cursor:pointer}
+.roles input:checked+span{background:var(--verde);border-color:var(--verde);color:#fff}.roles input:focus-visible+span{outline:3px solid var(--aviso)}
 .inicial{display:grid;place-items:center;font-size:3.5rem;font-weight:800;text-transform:uppercase;color:var(--verde)}
 .carnet{text-align:center;border-top:8px solid var(--verde)}.carnet .qr{width:230px;max-width:100%;background:#fff;padding:12px;border-radius:12px;display:block;margin:10px auto}
 .sello{display:inline-block;border-radius:99px;padding:4px 16px;font-weight:800;color:#fff;background:#8a5a00}.sello.aprobada{background:#1b7a4f}.sello.rechazada,.sello.baja{background:#b3261e}

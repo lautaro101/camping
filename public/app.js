@@ -40,7 +40,8 @@ function inicio() {
   if (sesion?.rol === "persona") return miTarjeta();
   if (sesion?.rol === "delegado") return panel();
   if (sesion?.rol === "porteria") return porteria();
-  pantalla(`<img class="logo" src="logo.png" alt="Camping UOM"><div class="caja"><button class="pri" id="nuevo">Registrarme</button><button id="ya">Ya tengo tarjeta</button></div><button id="staff">Delegado o portería</button>`);
+  pantalla(`<div class="portada"><img class="logo" src="logo.png" alt="Camping UOM"><h1>Tu tarjeta del camping</h1><p>Entrá mostrando el QR desde tu celular.</p></div>
+  <button class="pri" id="ya">Ingresar con mi DNI</button><button id="nuevo">Es mi primera vez: registrarme</button><button class="enlace" id="staff">Soy delegado o portero</button>`);
   tocar("#nuevo", () => formulario()); tocar("#ya", ingreso); tocar("#staff", equipo);
 }
 
@@ -78,10 +79,18 @@ function formulario(p) {
     miTarjeta();
   });
 }
+// campo de clave con botón para verla
+const campoClave = (nombre, texto, extra = "") => `<label for="c-${nombre}">${texto}</label><div class="clave"><input id="c-${nombre}" name="${nombre}" type="password" required ${extra}><button type="button" data-ver aria-pressed="false">Ver</button></div>`;
+app.onclick = e => {
+  const b = e.target.closest("[data-ver]"); if (!b) return;
+  const i = b.previousElementSibling, ver = i.type === "password";
+  i.type = ver ? "text" : "password"; b.textContent = ver ? "Ocultar" : "Ver"; b.setAttribute("aria-pressed", ver);
+};
+const cabecera = titulo => `<div class="portada chica"><img class="logo" src="logo.png" alt="Camping UOM"><h1>${titulo}</h1></div>`;
 function ingreso() {
-  pantalla(`<h1>Ya tengo tarjeta</h1><form class="caja"><label>DNI<input name="dni" inputmode="numeric" required></label><label>Clave<input name="clave" type="password" minlength="6" required></label>
-  <details><summary>Olvidé mi clave</summary><p>Pedile un código al delegado, escribilo acá y arriba poné la clave nueva.</p><label>Código<input name="codigo" autocomplete="off"></label></details>
-  <p class="error" aria-live="polite"></p><button class="pri">Ingresar</button><button type="button" id="volver">Volver</button></form>`);
+  pantalla(`${cabecera("Ingresá a tu tarjeta")}<form class="caja"><label>DNI<input name="dni" inputmode="numeric" autocomplete="username" placeholder="Sin puntos" required></label>${campoClave("clave", "Clave", 'minlength="6" autocomplete="current-password"')}
+  <details><summary>Olvidé mi clave</summary><p>Pedile un código al delegado, escribilo acá y arriba poné la clave nueva.</p><label>Código<input name="codigo" autocomplete="off" autocapitalize="characters"></label></details>
+  <p class="error" aria-live="polite"></p><button class="pri">Ingresar</button></form><button class="enlace" id="volver">Volver</button>`);
   tocar("#volver", inicio);
   enviar(async c => { const r = await api("ingresar", { dni: c.dni.value, codigo: c.codigo.value, clave: await derivar(c.dni.value, c.clave.value) }); entrar({ token: r.token, rol: "persona" }); miTarjeta(); });
 }
@@ -121,7 +130,7 @@ async function miTarjeta() {
   catch (e) { if (!sesion) return; if (copia) dibujar(copia, true); else { pantalla(`<p class="error">${esc(e.message)}</p><button class="pri" id="act">Reintentar</button>`); tocar("#act", miTarjeta); } }
 }
 function equipo() {
-  pantalla(`<h1>Delegado o portería</h1><form class="caja"><label>Entro como<select name="rol"><option value="porteria">Portería</option><option value="delegado">Delegado</option></select></label><label>Código<input name="codigo" type="password" required></label><p class="error" aria-live="polite"></p><button class="pri">Ingresar</button><button type="button" id="volver">Volver</button></form>`);
+  pantalla(`${cabecera("Ingreso del personal")}<form class="caja"><div class="roles" role="radiogroup" aria-label="Entro como"><label><input type="radio" name="rol" value="porteria" checked><span>Portería</span></label><label><input type="radio" name="rol" value="delegado"><span>Delegado</span></label></div>${campoClave("codigo", "Código", 'autocomplete="current-password"')}<p class="error" aria-live="polite"></p><button class="pri">Ingresar</button></form><button class="enlace" id="volver">Volver</button>`);
   tocar("#volver", inicio);
   enviar(async c => { entrar(await api("equipo", { rol: c.rol.value, codigo: c.codigo.value })); inicio(); });
 }
