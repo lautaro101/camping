@@ -26,7 +26,7 @@ Portería toma los cambios cuando abre la app con señal.
 ## Uso
 - Cada persona abre la dirección, toca «Registrarme» y queda pendiente.
 - El delegado entra con «Delegado o portería», activa los avisos y aprueba.
-- Con la aprobación aparece el QR en la tarjeta.
+- Con la aprobación aparece el QR en la tarjeta. Vence a los 5 minutos y se genera otro desde la misma tarjeta.
 - En la entrada se entra como «Portería», se escanea, se mira la foto y se registra el ingreso.
 
 La tarjeta y la portería funcionan sin señal.

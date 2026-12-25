@@ -82,6 +82,13 @@ const abiertas = {   // sin sesión
   }
 };
 
+// ingresos de hoy (hora argentina), sin los anulados
+const deHoy = async (env, id) => {
+  const desde = Date.parse(new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10) + "T00:00:00-03:00");
+  const q = "SELECT persona,fecha,detalle,acompanan FROM ingresos WHERE anulado = 0 AND fecha >= ?" + (id ? " AND persona = ?" : "");
+  return (await env.DB.prepare(q).bind(...(id ? [desde, id] : [desde])).all()).results;
+};
+
 const rutas = {
   persona: {
     async yo(b, env, ctx, s) {
@@ -151,12 +158,19 @@ const rutas = {
   },
   porteria: {
     async buscar(b, env) {   // por QR escaneado o por DNI
-      const p = b.qr ? await persona(env, "qr", String(b.qr).replace(/^CAMP:/, "").slice(0, 64)) : await persona(env, "dni", soloNum(b.dni));
-      return p ? json(completa(p)) : error("No está registrado.", 404);
+      const [, id, t, firma] = String(b.qr || "").slice(0, 120).split(":");
+      const p = b.qr ? await persona(env, "id", txt(id)) : await persona(env, "dni", soloNum(b.dni));
+      if (b.qr && p) {   // el QR tiene que estar firmado y tener menos de 5 minutos
+        if (!firma || (await sha((await sha(p.qr)) + ":" + t)).slice(0, 32) !== firma) return error("Código QR inválido.");
+        const edad = Date.now() - Number(t);
+        if (edad > 300000 || edad < -120000) return error("QR vencido: que genere uno nuevo.", 410);
+      }
+      return p ? json({ ...completa(p), hoy: await deHoy(env, p.id) }) : error("No está registrado.", 404);
     },
     async padron(b, env) {   // lista para trabajar sin señal (del QR solo viaja la huella, no sirve para copiar tarjetas)
       const r = (await env.DB.prepare("SELECT id,dni,nombre,apellido,estado,categoria,familia,qr, length(foto) || ':' || substr(foto,-32) AS v FROM personas").all()).results;
-      return json({ precios: await precios(env), personas: await Promise.all(r.map(async p => ({ id: p.id, dni: p.dni, nombre: p.nombre, apellido: p.apellido, estado: p.estado, categoria: p.categoria, familia: JSON.parse(p.familia), h: await sha(p.qr), v: p.v }))) });
+      const H = await deHoy(env);
+      return json({ precios: await precios(env), personas: await Promise.all(r.map(async p => ({ id: p.id, dni: p.dni, nombre: p.nombre, apellido: p.apellido, estado: p.estado, categoria: p.categoria, familia: JSON.parse(p.familia), h: await sha(p.qr), v: p.v, hoy: H.filter(i => i.persona === p.id) }))) });
     },
     async fotos(b, env) {
       const ids = (Array.isArray(b.ids) ? b.ids : []).slice(0, 25).map(x => txt(x));

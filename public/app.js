@@ -4,7 +4,7 @@ const fecha = t => new Date(t).toLocaleString("es-AR", { dateStyle: "short", tim
 const guardado = k => { try { return JSON.parse(localStorage.getItem("camping_" + k)); } catch { return null; } };
 const guardar = (k, v) => { try { v == null ? localStorage.removeItem("camping_" + k) : localStorage.setItem("camping_" + k, JSON.stringify(v)); } catch {} };
 const ESTADOS = { pendiente: "Pendiente de aprobación", aprobada: "Habilitada", rechazada: "Rechazada", baja: "Dada de baja" };
-let sesion = guardado("sesion"), camara = null;
+let sesion = guardado("sesion"), camara = null, reloj = null;
 // en pantalla solo se ven los últimos 3 números del DNI
 const ocultar = d => d ? "•••••" + String(d).slice(-3) : "";
 const pesos = n => "$" + Number(n || 0).toLocaleString("es-AR");
@@ -21,7 +21,7 @@ async function api(ruta, cuerpo = {}, espera = 30000) {
   if (!r.ok) throw new Error(j.error || "Error " + r.status);
   return j;
 }
-function entrar(s) { sesion = s; guardar("sesion", s); if (!s) { guardar("carnet", null); guardar("padron", null); bd("p", "readwrite", t => t.clear()).catch(() => {}); } }
+function entrar(s) { sesion = s; guardar("sesion", s); if (!s) { guardar("carnet", null); guardar("padron", null); guardar("log", null); guardar("qrt", null); bd("p", "readwrite", t => t.clear()).catch(() => {}); } }
 // la clave no viaja tal cual: se procesa en el celular
 async function derivar(dni, clave) {
   const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(clave), "PBKDF2", false, ["deriveBits"]);
@@ -29,7 +29,7 @@ async function derivar(dni, clave) {
   return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
 }
 // pinta una pantalla y apaga la cámara si estaba prendida
-function pantalla(html) { camara?.getTracks().forEach(t => t.stop()); camara = null; app.innerHTML = html; scrollTo(0, 0); }
+function pantalla(html) { clearInterval(reloj); camara?.getTracks().forEach(t => t.stop()); camara = null; app.innerHTML = html; scrollTo(0, 0); }
 const avisoError = e => { const p = $(".error"); p ? (p.textContent = e.message) : alert(e.message); };
 const tocar = (s, fn) => { const b = $(s); if (b) b.onclick = () => Promise.resolve(fn(b)).catch(avisoError); };
 const enviar = fn => { const f = $("form"); f.onsubmit = async e => { e.preventDefault(); const b = f.querySelector(".pri"); b.disabled = true; $(".error").textContent = ""; try { await fn(f.elements); } catch (x) { avisoError(x); } b.disabled = false; }; };
@@ -86,14 +86,33 @@ function ingreso() {
   enviar(async c => { const r = await api("ingresar", { dni: c.dni.value, codigo: c.codigo.value, clave: await derivar(c.dni.value, c.clave.value) }); entrar({ token: r.token, rol: "persona" }); miTarjeta(); });
 }
 const qrImagen = texto => { const q = qrcode(0, "M"); q.addData(texto); q.make(); return q.createDataURL(8, 8); };
+// el QR dura 5 minutos; se arma en el celular, así que anda sin señal
+const DURA_QR = 300000;
+async function mostrarQR(p, nuevo) {
+  let t = guardado("qrt");
+  if (nuevo || !t) guardar("qrt", t = Date.now());
+  const texto = `CAMP:${p.id}:${t}:${(await huella((await huella(p.qr)) + ":" + t)).slice(0, 32)}`;
+  const caja = $("#acceso"); if (!caja) return;
+  clearInterval(reloj);
+  const tic = () => {
+    const queda = Math.ceil((t + DURA_QR - Date.now()) / 1000);
+    if (queda > 0 && queda <= DURA_QR / 1000) { $("#queda").textContent = Math.floor(queda / 60) + ":" + String(queda % 60).padStart(2, "0"); return; }
+    clearInterval(reloj);
+    caja.innerHTML = '<p role="alert"><b style="color:var(--mal)">Tu código venció.</b><br>Tenés que generar uno nuevo.</p><button class="pri" id="otroQR">Generar código nuevo</button>';
+    tocar("#otroQR", () => mostrarQR(p, true));
+  };
+  caja.innerHTML = `<img class="qr" src="${qrImagen(texto)}" alt="Código QR de acceso"><small>Mostralo en la entrada. Vence en <b id="queda"></b></small>`;
+  reloj = setInterval(tic, 1000); tic();
+}
 async function miTarjeta() {
   const dibujar = (p, vieja) => {
     pantalla(`<div class="caja carnet"><h1>Camping</h1>${p.foto ? `<img class="foto" src="${esc(p.foto)}" alt="Foto">` : `<div class="foto inicial" aria-hidden="true">${esc([...p.nombre][0] + [...p.apellido][0])}</div>`}<h2>${esc(p.nombre)} ${esc(p.apellido)}</h2><small>DNI ${ocultar(p.dni)}${p.legajo ? " · Legajo " + esc(p.legajo) : ""}</small>
     <p><span class="sello ${esc(p.estado)}">${ESTADOS[p.estado]}</span></p>${p.categoriaNombre ? `<p>${esc(p.categoriaNombre)}</p>` : ""}
-    ${p.estado === "aprobada" ? `<img class="qr" src="${qrImagen("CAMP:" + p.qr)}" alt="Código QR de acceso"><small>Mostrá este código en la entrada</small>` : p.estado === "pendiente" ? "<p>El delegado tiene que aprobar tu registro.</p>" : "<p>Hablá con el delegado.</p>"}
+    ${p.estado === "aprobada" ? '<div id="acceso"></div>' : p.estado === "pendiente" ? "<p>El delegado tiene que aprobar tu registro.</p>" : "<p>Hablá con el delegado.</p>"}
     ${p.familia.length ? `<p><b>Grupo familiar</b><br>${p.familia.map(f => esc(f.nombre) + (f.parentesco ? " (" + esc(f.parentesco) + ")" : "")).join("<br>")}</p>` : ""}
     ${vieja ? "<small>Sin conexión: se muestra la última copia guardada.</small>" : ""}</div>
     <p class="error"></p><button class="pri" id="act">Actualizar</button><button id="editar">Cambiar mis datos</button><button id="chau">Cerrar sesión</button>`);
+    if (p.estado === "aprobada") mostrarQR(p);
     tocar("#act", miTarjeta); tocar("#editar", () => formulario(p)); tocar("#chau", salir);
   };
   // se muestra la copia guardada al instante, para que ande sin señal
@@ -242,8 +261,13 @@ async function buscar({ qr, dni }) {
   try { return await api("buscar", { qr, dni }, 5000); }
   catch (e) {
     if (!e.sinRed) throw e;
-    const L = await lista(), h = qr && await huella(qr.replace(/^CAMP:/, ""));
-    const p = L.find(x => qr ? x.h === h : x.dni === dni.replace(/\D/g, ""));
+    const L = await lista(), [, id, t, firma] = (qr || "").split(":");
+    const p = L.find(x => qr ? x.id === id : x.dni === dni.replace(/\D/g, ""));
+    if (p && qr) {
+      if (!firma || (await huella(p.h + ":" + t)).slice(0, 32) !== firma) throw new Error("Código QR inválido.");
+      const edad = Date.now() - Number(t);
+      if (edad > DURA_QR || edad < -120000) throw new Error("QR vencido: que genere uno nuevo.");
+    }
     if (!p) throw new Error(guardado("padron") ? "Sin señal y no está en la lista guardada." : "Sin señal y este celular todavía no bajó la lista.");
     return { ...p, local: guardado("padron") };
   }
@@ -296,7 +320,9 @@ function cobro(cuenta, registro) {
     if (c.total && !medio) return avisoError(new Error("Marcá cómo pagó."));
     f.querySelector(".pri").disabled = true;
     // se guarda primero en el celular y después se manda: no se pierde aunque se corte la señal
-    try { await bd("cola", "readwrite", t => { t.put({ fecha: Date.now(), ...registro, ...c, medio }); }); porteria(); }
+    try { const i = { fecha: Date.now(), ...registro, ...c, medio }; await bd("cola", "readwrite", t => { t.put(i); });
+      if (!i.general) guardar("log", [...(guardado("log") || []).filter(esDeHoy), { id: i.id, fecha: i.fecha, detalle: i.detalle, acompanan: i.acompanan.join(", ") }]);
+      porteria(); }
     catch (x) { f.querySelector(".pri").disabled = false; avisoError(x); }
   };
 }
@@ -306,12 +332,34 @@ function tarifaHoy(P) {
   const d = new Date(hoy() + "T12:00:00").getDay(), t = d >= 2 && d <= 4 ? "semana" : d === 1 ? reglas(P).lunes || "" : "finde";
   return `<label>Tarifa general<select name="tarifa" required style="display:block;width:100%">${t ? "" : '<option value="">Lunes: elegí la tarifa</option>'}<option value="semana" ${t === "semana" ? "selected" : ""}>Martes a jueves</option><option value="finde" ${t === "finde" ? "selected" : ""}>Viernes a domingo</option></select></label>`;
 }
-function resultado(p) {
+const esDeHoy = i => new Date(i.fecha).toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" }) === hoy();
+// junta los ingresos de hoy de una persona: cuántos entraron, quiénes y cuántos invitados ya usaron
+function resumenHoy(entradas) {
+  const L = [...new Map(entradas.filter(esDeHoy).map(i => [i.fecha, i])).values()].sort((a, b) => a.fecha - b.fecha);
+  const num = (d, r) => +(d.match(r)?.[1] || 0), nombres = new Set();
+  let titular = false, invitados = 0, mayores = 0, menores = 0, bebes = 0;
+  for (const i of L) {
+    const d = i.detalle || "";
+    if (!d.includes("sin el afiliado")) titular = true;
+    (i.acompanan || "").split(", ").filter(Boolean).forEach(n => nombres.add(n.trim()));
+    invitados += num(d, /invitados (\d+)/);
+    mayores += num(d, /mayores (\d+)/); menores += num(d, /6 a 12: (\d+)/); bebes += num(d, /menores de 6: (\d+)/);
+  }
+  return { horas: L.map(i => new Date(i.fecha).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })), titular, nombres, invitados, mayores, menores, bebes };
+}
+// con señal: lo del servidor más lo que falta enviar. Sin señal: la lista guardada más lo cobrado en este celular
+async function historial(p) {
+  const otros = p.local ? guardado("log") || [] : await pendientes();
+  return resumenHoy([...(p.hoy || []), ...otros.filter(i => i.id === p.id)]);
+}
+async function resultado(p) {
+  const H = await historial(p);
   const P = guardado("precios"), cat = P?.categorias.find(c => c.id === p.categoria), si = p.estado === "aprobada", R = P && reglas(P);
   pantalla(`${p.local ? `<p class="caja"><b>Sin señal.</b> Datos guardados el ${fecha(p.local)}</p>` : ""}<div class="semaforo ${si ? "si" : ""}">${si ? "PUEDE PASAR" : "NO PUEDE PASAR"}</div><div class="caja" style="text-align:center">${p.foto ? `<img class="foto" style="width:240px;height:240px" src="${esc(p.foto)}" alt="Foto">` : `<p><b>${p.local && p.fv !== p.v ? "Foto no descargada" : "Sin foto"}: pedí el DNI.</b></p>`}<h2>${esc(p.apellido)}, ${esc(p.nombre)}</h2><small>DNI ${ocultar(p.dni)} · ${ESTADOS[p.estado]}</small>${cat ? `<p><b>${esc(cat.nombre)}</b></p>` : ""}</div>
+  ${H.horas.length ? `<div class="caja" role="alert" style="border:3px solid var(--aviso)"><b style="color:var(--aviso)">Ya ingresó hoy a las ${H.horas.join(" y ")}</b><small>${[H.titular && "Afiliado", ...H.nombres].filter(Boolean).map(esc).join(", ")}${H.invitados ? ". Invitados usados: " + H.invitados : ""}</small></div>` : ""}
   ${!si ? "" : !cat ? '<p class="caja">No tengo su categoría o los precios. El delegado tiene que asignarla; después actualizá con señal.</p>' : `<form id="cobro">
-    <div class="caja"><label class="check"><input type="checkbox" name="titular" checked ${R.familiaSola ? "" : "disabled"}><span>Vino el afiliado</span></label>${R.familiaGeneral && p.familia.length ? tarifaHoy(P) : ""}</div>
-    ${p.familia.length ? `<div class="caja"><h2>Grupo familiar</h2>${p.familia.map((f, i) => `<label>${esc([f.nombre, f.parentesco, ocultar(f.dni)].filter(Boolean).join(" · "))}<select name="f${i}" style="display:block;width:100%"><option value="">No vino</option><option value="adulto">Entra · mayor de 12</option><option value="menor">Entra · 6 a 12 años</option><option value="bebe">Entra · menor de 6${R.bebesGratis ? " (gratis)" : ""}</option></select></label>`).join("")}</div>` : ""}
+    <div class="caja"><label class="check"><input type="checkbox" name="titular" ${H.titular && R.familiaSola ? "" : "checked"} ${R.familiaSola ? "" : "disabled"}><span>Vino el afiliado</span></label>${R.familiaGeneral && p.familia.length ? tarifaHoy(P) : ""}</div>
+    ${p.familia.length ? `<div class="caja"><h2>Grupo familiar</h2>${p.familia.map((f, i) => `<label>${esc([f.nombre, f.parentesco, ocultar(f.dni)].filter(Boolean).join(" · "))}${H.nombres.has(f.nombre.trim()) ? " <b>(ya entró hoy)</b>" : ""}<select name="f${i}" style="display:block;width:100%"><option value="">No vino</option><option value="adulto">Entra · mayor de 12</option><option value="menor">Entra · 6 a 12 años</option><option value="bebe">Entra · menor de 6${R.bebesGratis ? " (gratis)" : ""}</option></select></label>`).join("")}</div>` : ""}
     <div class="caja">${cat.invita ? numero("invitados", 'Invitados (máximo <b id="tope"></b>)', P.maxInvitados) : ""}${numero("autos", "Autos", 5)}</div>${pie}</form>`}
   <p class="error"></p><button id="otro">Otra persona</button>`);
   tocar("#otro", porteria);
@@ -320,8 +368,12 @@ function resultado(p) {
     const van = p.familia.map((x, i) => ({ nombre: x.nombre, tipo: f.elements["f" + i].value })).filter(x => x.tipo), de = t => van.filter(x => x.tipo === t).length;
     const titular = f.elements.titular.checked ? 1 : 0, inv = f.elements.invitados;
     // el tope depende de Ajustes: por familia o por cada integrante que entra
-    const suman = titular + de("adulto") + (R.invitanMenores ? de("menor") : 0) + (R.invitanBebes ? de("bebe") : 0);
-    if (inv) { inv.max = R.porGrupo ? (titular + van.length ? P.maxInvitados : 0) : P.maxInvitados * suman; $("#tope").textContent = inv.max; if (+inv.value > +inv.max) inv.value = inv.max; }
+    // quien ya entró hoy no vuelve a sumar cupo, y lo usado se descuenta
+    const cuenta = (m, c, b) => m + (R.invitanMenores ? c : 0) + (R.invitanBebes ? b : 0);
+    const antes = Math.min(cuenta(H.mayores, H.menores, H.bebes), H.nombres.size + (H.titular ? 1 : 0));
+    const nuevos = van.filter(x => !H.nombres.has(x.nombre.trim())), n = t => nuevos.filter(x => x.tipo === t).length;
+    const cupo = R.porGrupo ? (titular + van.length + antes ? P.maxInvitados : 0) : P.maxInvitados * (antes + cuenta((H.titular ? 0 : titular) + n("adulto"), n("menor"), n("bebe")));
+    if (inv) { inv.max = Math.max(cupo - H.invitados, 0); $("#tope").textContent = inv.max; if (+inv.value > +inv.max) inv.value = inv.max; }
     const invitados = cant(f, "invitados"), autos = cant(f, "autos");
     // lo que paga el grupo: como el afiliado o precio general
     const g = R.familiaGeneral && p.familia.length ? P.general[f.elements.tarifa.value] : cat, bebes = R.bebesGratis ? 0 : de("bebe");
@@ -349,7 +401,7 @@ inicio();
 
 /* ---------- aviso de actualización ---------- */
 // al publicar cambios, subí este número y poné el mismo en public/version.txt
-const VERSION = "2";
+const VERSION = "4";
 async function revisarVersion() {
   // no interrumpe un cobro ni un escaneo en curso
   if ($("#actualizacion") || $("#cobro") || camara) return;
