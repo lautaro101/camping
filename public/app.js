@@ -16,7 +16,7 @@ async function api(ruta, cuerpo = {}, espera = 30000) {
   catch { throw sinRed("Sin conexión. Probá de nuevo."); }
   j = await r.json().catch(() => null);
   // una respuesta que no es de la app (señal mala, portal de wifi) cuenta como sin conexión
-  if (!j || r.status >= 500) throw sinRed(j?.error || "No se pudo conectar con el servidor.");
+  if (!j || r.status >= 500) throw Object.assign(sinRed(j?.error || "No se pudo conectar con el servidor."), { status: j ? r.status : 0 });
   if (r.status === 401 && sesion && !["ingresar", "equipo"].includes(ruta)) { entrar(null); inicio(); }
   if (!r.ok) throw new Error(j.error || "Error " + r.status);
   return j;
@@ -33,7 +33,7 @@ function pantalla(html) { clearInterval(reloj); camara?.getTracks().forEach(t =>
 const avisoError = e => { const p = $(".error"); p ? (p.textContent = e.message) : alert(e.message); };
 const tocar = (s, fn) => { const b = $(s); if (b) b.onclick = () => Promise.resolve(fn(b)).catch(avisoError); };
 const enviar = fn => { const f = $("form"); f.onsubmit = async e => { e.preventDefault(); const b = f.querySelector(".pri"); b.disabled = true; $(".error").textContent = ""; try { await fn(f.elements); } catch (x) { avisoError(x); } b.disabled = false; }; };
-const salir = async () => { if (sesion?.rol !== "persona") { await enviarCola(); if ((await pendientes()).length) return alert("Hay ingresos sin enviar. Buscá señal antes de cerrar sesión."); }
+const salir = async () => { if (sesion?.rol !== "persona") { await enviarCola(); if ((await pendientes()).some(i => !i.error)) return alert("Hay ingresos sin enviar. Buscá señal antes de cerrar sesión."); }
   if (!confirm("¿Cerrar sesión?")) return; await api("salir").catch(() => {}); entrar(null); inicio(); };
 
 function inicio() {

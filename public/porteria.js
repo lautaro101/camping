@@ -12,7 +12,13 @@ let enviando = null, bajando = null;
 function enviarCola() {
   return enviando ||= (async () => {
     for (const i of await pendientes()) {
-      try { await api("ingreso", i, 8000); } catch (e) { if (e.sinRed || !sesion) break; }
+      try { await api("ingreso", i, 8000); }
+      catch (e) {
+        if (!sesion || (e.sinRed && !e.status)) break;   // sin señal: se reintenta todo después
+        // el servidor lo rechazó: no se borra, queda marcado y se sigue con los demás
+        await bd("cola", "readwrite", t => { t.put({ ...i, error: e.message }); });
+        continue;
+      }
       await bd("cola", "readwrite", t => t.delete(i.fecha));
     }
   })().finally(() => { enviando = null; });
@@ -35,9 +41,10 @@ function bajarLista() {
 }
 async function estado() {
   const caja = $("#estado"); if (!caja) return;
-  const L = await lista(), n = (await pendientes()).length, f = guardado("padron"), sinFoto = L.filter(p => p.fv !== p.v).length, vieja = f && Date.now() - f > 86400000;
+  const L = await lista(), cola = await pendientes(), n = cola.length, mal = cola.filter(i => i.error), f = guardado("padron"), sinFoto = L.filter(p => p.fv !== p.v).length, vieja = f && Date.now() - f > 86400000;
   caja.innerHTML = (f ? `Lista guardada: ${L.length} personas, del ${fecha(f)}` : "<b>Este celular todavía no bajó la lista: sin señal no va a poder validar.</b>") +
-    (sinFoto ? `<br><b>Faltan bajar ${sinFoto} fotos</b>` : "") + (vieja ? "<br><b>La lista tiene más de un día: buscá señal y actualizala.</b>" : "") + (n ? `<br><b>Ingresos sin enviar: ${n}</b>` : "");
+    (sinFoto ? `<br><b>Faltan bajar ${sinFoto} fotos</b>` : "") + (vieja ? "<br><b>La lista tiene más de un día: buscá señal y actualizala.</b>" : "") + (n ? `<br><b>Ingresos sin enviar: ${n}</b>` : "") +
+    mal.map(i => `<br><b style="color:var(--mal)">No se pudo registrar: ${esc(i.nombre || "Público general")}, ${fecha(i.fecha)}, ${pesos(i.total)} (${esc(i.error)}). Avisale al delegado.</b>`).join("");
 }
 // primero manda lo pendiente y después trae la lista
 async function ponerAlDia() {
