@@ -40,7 +40,7 @@ function inicio() {
   if (sesion?.rol === "persona") return miTarjeta();
   if (sesion?.rol === "delegado") return panel();
   if (sesion?.rol === "porteria") return porteria();
-  pantalla(`<h1>Camping</h1><div class="caja"><button class="pri" id="nuevo">Registrarme</button><button id="ya">Ya tengo tarjeta</button></div><button id="staff">Delegado o portería</button>`);
+  pantalla(`<img class="logo" src="logo.png" alt="Camping UOM"><div class="caja"><button class="pri" id="nuevo">Registrarme</button><button id="ya">Ya tengo tarjeta</button></div><button id="staff">Delegado o portería</button>`);
   tocar("#nuevo", () => formulario()); tocar("#ya", ingreso); tocar("#staff", equipo);
 }
 
@@ -106,7 +106,7 @@ async function mostrarQR(p, nuevo) {
 }
 async function miTarjeta() {
   const dibujar = (p, vieja) => {
-    pantalla(`<div class="caja carnet"><h1>Camping</h1>${p.foto ? `<img class="foto" src="${esc(p.foto)}" alt="Foto">` : `<div class="foto inicial" aria-hidden="true">${esc([...p.nombre][0] + [...p.apellido][0])}</div>`}<h2>${esc(p.nombre)} ${esc(p.apellido)}</h2><small>DNI ${ocultar(p.dni)}${p.legajo ? " · Legajo " + esc(p.legajo) : ""}</small>
+    pantalla(`<div class="caja carnet"><img class="logo" src="logo.png" alt="Camping UOM">${p.foto ? `<img class="foto" src="${esc(p.foto)}" alt="Foto">` : `<div class="foto inicial" aria-hidden="true">${esc([...p.nombre][0] + [...p.apellido][0])}</div>`}<h2>${esc(p.nombre)} ${esc(p.apellido)}</h2><small>DNI ${ocultar(p.dni)}${p.legajo ? " · Legajo " + esc(p.legajo) : ""}</small>
     <p><span class="sello ${esc(p.estado)}">${ESTADOS[p.estado]}</span></p>${p.categoriaNombre ? `<p>${esc(p.categoriaNombre)}</p>` : ""}
     ${p.estado === "aprobada" ? '<div id="acceso"></div>' : p.estado === "pendiente" ? "<p>El delegado tiene que aprobar tu registro.</p>" : "<p>Hablá con el delegado.</p>"}
     ${p.familia.length ? `<p><b>Grupo familiar</b><br>${p.familia.map(f => esc(f.nombre) + (f.parentesco ? " (" + esc(f.parentesco) + ")" : "")).join("<br>")}</p>` : ""}
