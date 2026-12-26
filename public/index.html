@@ -50,18 +50,27 @@ label[for]{margin:0}
 .pc .hero{grid-column:1;grid-row:1/-1;align-self:stretch;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:40px}.pc .hero img{width:170px}.pc .hero h1{font-size:2.2rem}
 .pc main:has(.hero)>:not(.hero){grid-column:2}.pc main:has(.hero) .acceso{grid-row:2;margin:0;padding:28px}
 /* tarjeta del afiliado a la izquierda, datos y botones a la derecha */
-.pc main:has(.carnet){max-width:940px;display:grid;grid-template-columns:520px 1fr;column-gap:28px;align-content:center;min-height:88vh;grid-auto-rows:min-content}
+.pc main:has(.carnet){max-width:1052px;display:grid;grid-template-columns:minmax(0,680px) minmax(240px,340px);grid-template-rows:repeat(7,auto) 1fr;column-gap:32px;width:100%;grid-auto-rows:min-content}
+.pc body:has(.carnet){min-height:100vh;display:grid;align-content:center}
 .pc .carnet{grid-column:1;grid-row:1/span 8;margin:0}.pc main:has(.carnet)>:not(.carnet){grid-column:2}
-/* portería en dos columnas */
-.pc main:has(#escanear){max-width:940px;display:grid;grid-template-columns:1.2fr 1fr;column-gap:24px;align-content:start;align-items:start}
-.pc main:has(#escanear)>*{grid-column:1}.pc main:has(#escanear)>h1{grid-column:1/-1}.pc main:has(#escanear)>.fila{grid-column:2;grid-row:2}.pc main:has(#escanear)>#estado{grid-column:2;grid-row:3}
+/* portería: acciones alineadas en dos columnas, cámara al medio */
+.pc main:has(#escanear){max-width:980px;display:grid;grid-template-columns:1.3fr 1fr;column-gap:20px;align-content:start}
+.pc main:has(#escanear)>*{grid-column:1/-1}.pc main:has(#escanear)>video{grid-row:2;max-height:55vh;object-fit:contain}
+.pc main:has(#escanear)>#escanear{grid-column:1;grid-row:3;min-height:150px;margin-bottom:12px}.pc main:has(#escanear)>.fila{grid-column:2;grid-row:3;margin-bottom:12px}.pc main:has(#escanear)>.fila button{margin:0}
+.pc main:has(#escanear)>.error{grid-row:5}.pc main:has(#escanear)>#volver,.pc main:has(#escanear)>#chau{grid-row:6}
+.pc main:has(#escanear)>form{grid-column:1;grid-row:4}.pc main:has(#escanear)>#estado{grid-column:2;grid-row:4;display:grid;place-content:center;text-align:center}
 .pc main:has(.hero)>.enlace{grid-row:3}
 /* delegado: menú lateral */
-.pc main:has(.pest){max-width:1280px;display:grid;grid-template-columns:200px 1fr 260px;column-gap:20px;align-content:start;align-items:start}
+.pc main:has(.pest):has(.pest){max-width:1200px;display:grid;grid-template-rows:repeat(6,auto) 1fr;grid-template-columns:200px 1fr 260px;column-gap:20px;align-content:start;align-items:start}
 .pc main:has(.pest)>*{grid-column:2/-1}.pc main:has(.pest)>h1{grid-column:1/-1}
 .pc main:has(.pest)>.pest{grid-column:1;grid-row:2/span 6;flex-direction:column;position:sticky;top:16px;margin:0}.pc .pest button{flex:none;text-align:left;width:100%}
+.pc #lista:has(#dia){grid-template-columns:repeat(3,minmax(0,1fr))}.pc #lista:has(#dia)>label{grid-area:1/1}.pc #lista>#csv{grid-area:2/1}.pc #lista:has(#dia)>label+.caja{grid-area:1/2/3/-1}
 .pc main:has(.pest)>label:has(#q){grid-column:2;grid-row:2}.pc main:has(.pest)>label:has(#filtro){grid-column:3;grid-row:2}
 }
+/* encabezado de portería y delegado: mismo verde que la tarjeta */
+.titulo{position:relative;overflow:hidden;display:flex;align-items:center;gap:16px;color:#fff;background:linear-gradient(135deg,#2a9646,#14602a 55%,#092f14);border-radius:18px;padding:18px 20px;margin:0 0 14px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);line-height:1.15;font-size:1.5rem}
+.titulo img{width:52px;flex:none;filter:brightness(0) invert(1)}.titulo span{min-width:0;position:relative;z-index:1}.titulo small{color:#fff;opacity:.8;font-size:.85rem;font-weight:400;margin-top:4px}
+.titulo::after{content:"";position:absolute;right:-24px;top:-44px;width:170px;height:170px;background:url(emblema.png) center/contain no-repeat;filter:brightness(0) invert(1);opacity:.09;pointer-events:none}
 /* acceso */
 .hero{position:relative;overflow:hidden;text-align:center;color:#fff;background:linear-gradient(160deg,#24883d,#0d3f1b);border-radius:28px;padding:32px 20px 60px}
 .hero::after{content:"";position:absolute;right:-70px;top:-60px;width:220px;height:220px;background:url(emblema.png) center/contain no-repeat;filter:brightness(0) invert(1);opacity:.08;transform:rotate(18deg)}
@@ -78,7 +87,7 @@ label[for]{margin:0}
 details>summary{cursor:pointer}
 .inicial{display:grid;place-items:center;font-size:3.5rem;font-weight:800;text-transform:uppercase;color:var(--verde)}
 /* credencial: proporción de tarjeta de plástico, todo escala con su ancho */
-.carnet{container-type:inline-size;position:relative;overflow:hidden;aspect-ratio:1.586;color:#fff;background:linear-gradient(135deg,#2a9646,#14602a 55%,#092f14);border-radius:5cqw;margin:0 0 14px;box-shadow:0 16px 30px rgba(0,0,0,.4),inset 0 0 0 1px rgba(255,255,255,.22);display:flex;flex-direction:column;justify-content:space-between;padding:5cqw}
+.carnet{container-type:inline-size;position:relative;overflow:hidden;aspect-ratio:1.586;color:#fff;background:linear-gradient(135deg,#2a9646,#14602a 55%,#092f14);border-radius:5%/7.9%;margin:0 0 14px;box-shadow:0 16px 30px rgba(0,0,0,.4),inset 0 0 0 1px rgba(255,255,255,.22);display:flex;flex-direction:column;justify-content:space-between;padding:5%}
 .carnet::after{content:"";position:absolute;left:28cqw;top:8cqw;width:62cqw;height:62cqw;background:url(emblema.png) center/contain no-repeat;filter:brightness(0) invert(1);opacity:.07;pointer-events:none}
 .carnet header{display:flex;align-items:center;gap:2.5cqw;font-weight:800;font-size:4.4cqw;letter-spacing:.08em;line-height:1.2}.carnet header img{width:11cqw;filter:brightness(0) invert(1)}
 .carnet header small{display:block;color:inherit;font-weight:400;font-size:3cqw;letter-spacing:0;opacity:.8}.carnet header .sello{margin-left:auto;font-size:3.2cqw;letter-spacing:0;padding:.6cqw 3cqw;border:1px solid rgba(255,255,255,.6)}

@@ -5,10 +5,10 @@ async function panel() {
   let D; try { D = await api("lista"); } catch (e) { if (!sesion) return; pantalla(`<p class="error">${esc(e.message)}</p><button id="r">Reintentar</button>`); return tocar("#r", panel); }
   const misma = pestVista === pest && $("#q"), antes = misma ? { q: $("#q").value, y: scrollY } : null;
   pestVista = pest;
-  pantalla(`<h1>Panel del delegado</h1><div class="pest">${[["pendiente", "Pendientes"], ["todos", "Todos"], ["caja", "Caja"], ["precios", "Ajustes"]].map(([k, t]) => `<button data-p="${k}" class="${k === pest ? "pri" : ""}">${t}${k === "pendiente" ? " (" + D.personas.filter(p => p.estado === k).length + ")" : ""}</button>`).join("")}</div>
+  pantalla(`<h1 class="titulo"><img src="emblema.png" alt=""><span>Panel del delegado<small>Afiliados, caja y ajustes del Camping UOM</small></span></h1><div class="pest">${[["pendiente", "Pendientes"], ["todos", "Todos"], ["caja", "Caja"], ["precios", "Ajustes"]].map(([k, t]) => `<button data-p="${k}" class="${k === pest ? "pri" : ""}">${t}${k === "pendiente" ? " (" + D.personas.filter(p => p.estado === k).length + ")" : ""}</button>`).join("")}</div>
   <label ${pest === "caja" || pest === "precios" ? "hidden" : ""}>Buscar<input id="q" placeholder="Nombre o DNI"></label>
   <label ${pest === "caja" || pest === "precios" ? "hidden" : ""}>Categoría<select id="filtro" style="display:block;width:100%">${[["todas", "Todas"], ["", "Sin categoría"], ...D.precios.categorias.map(c => [c.id, c.nombre])].map(([v, t]) => `<option value="${esc(v)}" ${v === catVista ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label><p class="error"></p><div id="lista"></div>
-  <div class="fila"><button class="pri" id="act">Actualizar</button><button id="puerta">Ir a portería</button></div><details class="caja"><summary>Más opciones</summary><button id="avisos">Activar avisos en este celular</button><button id="excel">Descargar para Excel</button><button id="chau">Cerrar sesión</button></details>`);
+  <div class="fila"><button class="pri" id="act">Actualizar</button><button id="puerta">Ir a portería</button></div><details class="caja"><summary>Más opciones</summary><button id="avisos">Activar avisos en este ${movil ? "celular" : "equipo"}</button><button id="excel">Descargar para Excel</button><button id="chau">Cerrar sesión</button></details>`);
   const pintar = () => {
     const q = sinAcentos($("#q").value.trim()), hay = t => sinAcentos(t).includes(q);
     if (pest === "caja") return verCaja();
