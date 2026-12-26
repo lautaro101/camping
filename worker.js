@@ -154,14 +154,14 @@ const rutas = {
       return json({ personas: p.results.map(publica), precios: await precios(env) });
     },
     async foto(b, env) { const p = await persona(env, "id", txt(b.id)); return p ? json({ foto: p.foto }) : error("No existe.", 404); },
-    async estado(b, env) {
+    async estado(b, env, ctx) {
       if (!["aprobada", "rechazada", "baja", "pendiente"].includes(b.estado)) return error("Estado inválido.");
       const p = await persona(env, "id", txt(b.id));
       if (!p) return error("No existe.", 404);
       const cat = b.categoria === undefined ? p.categoria : txt(b.categoria);
       if (b.estado === "aprobada" && !(await precios(env)).categorias.some(c => c.id === cat)) return error("Elegí la categoría antes de aprobar.");
       await env.DB.prepare("UPDATE personas SET estado = ?, categoria = ? WHERE id = ?").bind(b.estado, cat, p.id).run();
-      if (b.estado === "aprobada" && p.estado !== "aprobada") ctx?.waitUntil(avisar(env, p.id));
+      if (b.estado !== p.estado && ["aprobada", "baja"].includes(b.estado)) ctx?.waitUntil(avisar(env, p.id));
       return json({ ok: true });
     },
     async guardarPrecios(b, env) {

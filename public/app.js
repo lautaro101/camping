@@ -131,10 +131,8 @@ async function miTarjeta() {
     ${vieja ? "<small>Sin conexión: se muestra la última copia guardada.</small>" : ""}
     <p class="error"></p><button class="pri" id="act">Actualizar</button><button id="editar">Cambiar mis datos</button><button id="chau">Cerrar sesión</button>`);
     if (p.estado === "aprobada") mostrarQR(p);
-    if (p.estado === "pendiente") {
-      $("#act").insertAdjacentHTML("beforebegin", '<button class="pri" id="avisame">Avisarme cuando me aprueben</button>');
-      tocar("#avisame", async b => { await suscribir("avisame"); b.textContent = "Listo, te avisamos"; });
-    }
+    $("#act").insertAdjacentHTML("beforebegin", '<button id="avisame">Activar avisos en este celular</button>');
+    tocar("#avisame", async b => { await suscribir("avisame"); b.textContent = "Avisos activados"; });
     tocar("#act", miTarjeta); tocar("#editar", () => formulario(p)); tocar("#chau", salir);
   };
   // se muestra la copia guardada al instante, para que ande sin señal
