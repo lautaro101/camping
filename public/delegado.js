@@ -12,7 +12,7 @@ async function panel() {
   const pintar = () => {
     const q = sinAcentos($("#q").value.trim()), hay = t => sinAcentos(t).includes(q);
     if (pest === "caja") return verCaja();
-    if (pest === "precios") return verPrecios(D.precios);
+    if (pest === "precios") return verPrecios(D.precios, D.feriadosAuto);
     $("#lista").innerHTML = (D.personas.filter(p => (pest === "todos" || p.estado === pest) && (catVista === "todas" || (p.categoria || "") === catVista) && hay(p.nombre + " " + p.apellido + " " + p.dni)).map(p => `<div class="caja" data-id="${esc(p.id)}"><details class="ficha" ${pest === "pendiente" ? "open" : ""}><summary><b>${esc(p.apellido)}, ${esc(p.nombre)}</b> <span class="sello ${esc(p.estado)}">${ESTADOS[p.estado]}</span></summary><small>DNI ${esc(p.dni)}${p.legajo ? " · Legajo " + esc(p.legajo) : ""} · se registró el ${fecha(p.creado)}</small>${p.familia.map(f => `<small>+ ${esc([f.nombre, f.parentesco, f.dni].filter(Boolean).join(" · "))}</small>`).join("")}
         <label>Categoría<select data-cat style="display:block;width:100%"><option value="">Elegir…</option>${D.precios.categorias.map(c => `<option value="${esc(c.id)}" ${c.id === p.categoria ? "selected" : ""}>${esc(c.nombre)}</option>`).join("")}</select></label>
         ${p.conFoto ? `<img class="foto" hidden alt="Foto de ${esc(p.nombre)}"><button data-a="foto">Ver foto</button>` : "<small>Sin foto</small>"}<div class="fila">${p.estado === "aprobada" ? '<button data-a="baja">Dar de baja</button>' : '<button class="pri" data-a="aprobada">Aprobar</button>'}${p.estado === "pendiente" ? '<button data-a="rechazada">Rechazar</button>' : ""}</div><details><summary>Más opciones</summary><div class="fila"><button data-a="reset">Clave olvidada</button><button class="rojo" data-a="borrar">Borrar</button></div></details></details></div>`)
@@ -26,7 +26,7 @@ async function panel() {
     ["Dar de baja", "La persona deja de poder entrar."],
     ["Clave olvidada", "Te da un código para pasarle a la persona, así elige una clave nueva."],
     ["Borrar", "Elimina a la persona. Usalo solo si estás seguro."],
-    ["Caja", "Lo cobrado cada día. Desde ahí podés anular un cobro mal hecho o bajarlo para Excel."],
+    ["Caja", "Lo cobrado en un día, un fin de semana o la temporada (octubre a abril). Para anular un cobro, miralo por día."],
     ["Ajustes", "Precios, invitados y reglas de entrada. Acordate de guardar."],
     ["Actualizar", "Trae las novedades."],
     ["Ir a portería", "Para cobrar y controlar la entrada vos mismo."],
@@ -68,21 +68,25 @@ function bajarCSV(nombre, filas) {
 }
 
 /* ---------- caja y precios ---------- */
+let periodo = "dia";
+const corta = t => new Date(t).toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" });
 async function verCaja(dia = hoy()) {
   const caja = $("#lista");
-  let r; try { r = await api("caja", { dia }); } catch (e) { return avisoError(e); }
+  let r; try { r = await api("caja", { dia, periodo }); } catch (e) { return avisoError(e); }
   if (pest !== "caja") return;
-  caja.innerHTML = `<label>Día<input type="date" id="dia" value="${esc(dia)}"></label><div class="caja"><h2>Total ${pesos(r.efectivo + r.transferencia)}</h2>Efectivo: ${pesos(r.efectivo)}<br>Transferencia: ${pesos(r.transferencia)}<br>Personas: ${r.personas}</div>
-    <button id="csv">Descargar este día para Excel</button>` +
-    r.ingresos.map(i => `<div class="caja"><b>${i.anulado ? "<s>" + esc(i.nombre) + "</s> (anulado)" : esc(i.nombre)}</b><small>${fecha(i.fecha)} · ${pesos(i.total)} · ${esc(i.medio)}</small><small>${esc(i.detalle)}</small>${i.acompanan ? "<small>Con: " + esc(i.acompanan) + "</small>" : ""}${i.anulado ? "" : `<button class="rojo" data-anular="${i.id}">Anular</button>`}</div>`).join("");
-  $("#dia").onchange = e => verCaja(e.target.value);
-  tocar("#csv", () => bajarCSV("caja-" + dia, [["Hora", "Nombre", "DNI", "Personas", "Detalle", "Total", "Medio", "Anulado"], ...r.ingresos.map(i => [fecha(i.fecha), i.nombre, i.dni, i.cantidad, i.detalle, i.total, i.medio, i.anulado ? "SÍ" : ""])]));
+  caja.innerHTML = `<div class="filtros"><label>Ver<select id="periodo" style="display:block;width:100%">${[["dia", "Un día"], ["finde", "Fin de semana"], ["temporada", "Temporada"]].map(([v, t]) => `<option value="${v}" ${v === periodo ? "selected" : ""}>${t}</option>`).join("")}</select></label><label>Fecha<input type="date" id="dia" value="${esc(dia)}"></label></div><div class="caja">${periodo === "dia" ? "" : `<small>Del ${corta(r.desde)} al ${corta(r.hasta)}</small>`}<h2>Total ${pesos(r.efectivo + r.transferencia)}</h2>Efectivo: ${pesos(r.efectivo)}<br>Transferencia: ${pesos(r.transferencia)}<br>Personas: ${r.personas}</div>
+    <button id="csv">Descargar para Excel</button>` +
+    (periodo !== "dia" ? r.dias.map(d => `<div class="caja"><b>${corta(d.dia + "T12:00:00-03:00")}</b><small>${pesos(d.total)} · ${d.personas} personas</small></div>`).join("") || "<p>No hay cobros en ese período.</p>" : r.ingresos.map(i => `<div class="caja"><b>${i.anulado ? "<s>" + esc(i.nombre) + "</s> (anulado)" : esc(i.nombre)}</b><small>${fecha(i.fecha)} · ${pesos(i.total)} · ${esc(i.medio)}</small><small>${esc(i.detalle)}</small>${i.acompanan ? "<small>Con: " + esc(i.acompanan) + "</small>" : ""}${i.anulado ? "" : `<button class="rojo" data-anular="${i.id}">Anular</button>`}</div>`).join(""));
+  $("#periodo").onchange = e => { periodo = e.target.value; verCaja(dia); };
+  $("#dia").onchange = e => verCaja(e.target.value || hoy());
+  tocar("#csv", () => bajarCSV("caja-" + periodo + "-" + dia, [["Hora", "Nombre", "DNI", "Personas", "Detalle", "Total", "Medio", "Anulado"], ...r.ingresos.map(i => [fecha(i.fecha), i.nombre, i.dni, i.cantidad, i.detalle, i.total, i.medio, i.anulado ? "SÍ" : ""])]));
   caja.querySelectorAll("[data-anular]").forEach(b => b.onclick = async () => { if (!confirm("¿Anular este cobro? Deja de sumar en la caja.")) return; try { await api("anular", { id: +b.dataset.anular }); verCaja(dia); } catch (e) { avisoError(e); } });
 }
 // reglas de la entrada que se cambian en Ajustes: [clave, texto]
 const REGLAS = [["familiaSola", "El grupo familiar puede entrar sin el afiliado"], ["familiaGeneral", "El grupo familiar paga precio general (si no, paga como el afiliado)"], ["bebesGratis", "Los menores de 6 entran gratis (si no, pagan como menor)"], ["porGrupo", "El máximo de invitados es por familia (si no, es por cada integrante)"], ["invitanMenores", "Los chicos de 6 a 12 suman invitados"], ["invitanBebes", "Los menores de 6 suman invitados"]];
 const reglas = P => ({ familiaSola: true, invitanMenores: true, invitanBebes: true, bebesGratis: true, ...P.reglas });
-function verPrecios(P) {
+function verPrecios(P, auto = []) {
+  const proximos = auto.filter(f => f >= hoy()).map(f => f.split("-").reverse().join("/"));
   const R = reglas(P);
   const n = (nombre, v, t) => `<label>${t}<input name="${nombre}" type="number" min="0" step="1" value="${v}" required></label>`;
   $("#lista").innerHTML = `<form>${P.categorias.map((c, i) => `<div class="caja"><h2>${esc(c.nombre)}</h2><div class="fila">${n("a" + i, c.adulto, "Entrada")}${n("m" + i, c.menor, "Menor")}${n("e" + i, c.auto, "Auto")}</div><label class="check"><input type="checkbox" name="i${i}" ${c.invita ? "checked" : ""}><span>Puede traer invitados</span></label></div>`).join("")}
@@ -90,7 +94,7 @@ function verPrecios(P) {
     <div class="caja"><h2>Invitados</h2><div class="fila">${n("inv", P.invitado, "Precio c/u")}${n("max", P.maxInvitados, "Máximo")}</div></div>
     <div class="caja"><h2>Reglas</h2>${REGLAS.map(([k, t]) => `<label class="check"><input type="checkbox" name="${k}" ${R[k] ? "checked" : ""}><span>${t}</span></label>`).join("")}
     <label>Tarifa general de los lunes<select name="lunes" style="display:block;width:100%">${[["", "La elige portería"], ["semana", "Martes a jueves"], ["finde", "Viernes a domingo"]].map(([v, t]) => `<option value="${v}" ${v === (R.lunes || "") ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
-    <div class="caja"><h2>Feriados</h2><label>Los nacionales se cargan solos. Acá agregá otros, una fecha por línea (día/mes/año). Esos días se cobra la tarifa de viernes a domingo.<textarea name="feriados" rows="5" style="display:block;width:100%">${(P.feriados || []).map(f => f.split("-").reverse().join("/")).join("\n")}</textarea></label></div>
+    <div class="caja"><h2>Feriados</h2><label>Los nacionales se cargan solos. Acá agregá otros, una fecha por línea (día/mes/año). Esos días se cobra la tarifa de viernes a domingo.<textarea name="feriados" rows="5" style="display:block;width:100%">${(P.feriados || []).map(f => f.split("-").reverse().join("/")).join("\n")}</textarea></label><b>Próximos feriados cargados solos</b><small>${proximos.join(", ") || "Todavía no hay ninguno cargado. Revisá más tarde o anotalos a mano."}</small></div>
     <p class="error" aria-live="polite"></p><button class="pri">Guardar ajustes</button></form>`;
   enviar(async c => {
     const v = k => +c[k].value;

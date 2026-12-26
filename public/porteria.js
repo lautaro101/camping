@@ -42,8 +42,10 @@ function bajarLista() {
 async function estado() {
   const caja = $("#estado"); if (!caja) return;
   const L = await lista(), cola = await pendientes(), n = cola.length, mal = cola.filter(i => i.error), f = guardado("padron"), sinFoto = L.filter(p => p.fv !== p.v).length, vieja = f && Date.now() - f > 86400000;
+  const fer = [...(guardado("precios")?.feriados || [])].sort().find(x => x >= hoy());
+  const avisoFeriado = !fer ? "" : fer === hoy() ? "<br><b>Hoy es feriado: se cobra la tarifa de viernes a domingo.</b>" : "<br>Próximo feriado: " + fer.split("-").reverse().join("/");
   caja.innerHTML = (f ? `Lista guardada: ${L.length} personas, del ${fecha(f)}` : "<b>Este celular todavía no bajó la lista: sin señal no va a poder validar.</b>") +
-    (sinFoto ? `<br><b>Faltan bajar ${sinFoto} fotos</b>` : "") + (vieja ? "<br><b>La lista tiene más de un día: buscá señal y actualizala.</b>" : "") + (n ? `<br><b>Ingresos sin enviar: ${n}</b>` : "") +
+    avisoFeriado + (sinFoto ? `<br><b>Faltan bajar ${sinFoto} fotos</b>` : "") + (vieja ? "<br><b>La lista tiene más de un día: buscá señal y actualizala.</b>" : "") + (n ? `<br><b>Ingresos sin enviar: ${n}</b>` : "") +
     mal.map(i => `<br><b style="color:var(--mal)">No se pudo registrar: ${esc(i.nombre || "Público general")}, ${fecha(i.fecha)}, ${pesos(i.total)} (${esc(i.error)}). Avisale al delegado.</b>`).join("");
 }
 // primero manda lo pendiente y después trae la lista
