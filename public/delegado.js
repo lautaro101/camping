@@ -26,7 +26,7 @@ async function panel() {
     ["Dar de baja", "La persona deja de poder entrar."],
     ["Clave olvidada", "Te da un código para pasarle a la persona, así elige una clave nueva."],
     ["Borrar", "Elimina a la persona. Usalo solo si estás seguro."],
-    ["Caja", "Lo cobrado en un día, un fin de semana o la temporada (octubre a abril). Para anular un cobro, miralo por día."],
+    ["Caja", "Lo cobrado en un día, un fin de semana (viernes a domingo, con los feriados pegados) o la temporada (octubre a abril). Para anular un cobro, miralo por día."],
     ["Ajustes", "Precios, invitados y reglas de entrada. Acordate de guardar."],
     ["Actualizar", "Trae las novedades."],
     ["Ir a portería", "Para cobrar y controlar la entrada vos mismo."],

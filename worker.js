@@ -264,8 +264,17 @@ const rutas = {
       if (!elegido) return error("Fecha inválida.");
       let desde = elegido, hasta = elegido + DIA;
       const f = new Date(elegido - 3 * 3600000);
-      if (b.periodo === "finde") {   // sábado y domingo; de lunes a viernes, el anterior
-        desde = elegido - ((f.getUTCDay() + 1) % 7) * DIA; hasta = desde + 2 * DIA;
+      if (b.periodo === "finde") {   // de viernes a domingo más los feriados pegados; entre semana, el anterior
+        const fer = new Set([...((await precios(env)).feriados || []), ...await feriadosWeb(env)]);
+        const feriado = t => fer.has(new Date(t - 3 * 3600000).toISOString().slice(0, 10));
+        const bloque = viernes => {
+          let a = viernes, z = viernes + 3 * DIA;
+          while (feriado(a - DIA)) a -= DIA;
+          while (feriado(z)) z += DIA;
+          return [a, z];
+        };
+        const viernes = elegido - ((f.getUTCDay() + 2) % 7) * DIA, proximo = bloque(viernes + 7 * DIA);
+        [desde, hasta] = elegido >= proximo[0] ? proximo : bloque(viernes);
       } else if (b.periodo === "temporada") {   // del 1 de octubre al 30 de abril
         const a = f.getUTCFullYear() - (f.getUTCMonth() >= 9 ? 0 : 1);
         desde = Date.parse(a + "-10-01T00:00:00-03:00"); hasta = Date.parse((a + 1) + "-05-01T00:00:00-03:00");
