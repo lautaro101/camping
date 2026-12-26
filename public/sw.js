@@ -1,5 +1,5 @@
 // guarda la app para que abra sin señal; prueba por internet y, si tarda más de 3 segundos, usa la copia
-const CACHE = "camping-15", ARCHIVOS = ["./", "app.js", "delegado.js", "porteria.js", "inicio.js", "qrcode.js", "jsqr.js", "manifest.webmanifest", "icon-192.png", "logo.png", "emblema.png"];
+const CACHE = "camping-18", ARCHIVOS = ["./", "app.js", "delegado.js", "porteria.js", "inicio.js", "qrcode.js", "jsqr.js", "manifest.webmanifest", "icon-192.png", "logo.png", "emblema.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", e => {
@@ -10,5 +10,5 @@ self.addEventListener("fetch", e => {
   e.waitUntil(red.catch(() => {}));
   e.respondWith(Promise.race([red.catch(() => null), lenta]).then(r => r || caches.match(e.request).then(c => c || red)));
 });
-self.addEventListener("push", e => e.waitUntil(self.registration.showNotification("Camping", { body: "Hay un registro para revisar", icon: "icon-192.png", tag: "registro" })));
+self.addEventListener("push", e => e.waitUntil(self.registration.showNotification("Camping", { body: "Hay novedades. Abrí la app para verlas.", icon: "icon-192.png", tag: "registro" })));
 self.addEventListener("notificationclick", e => { e.notification.close(); e.waitUntil(self.clients.matchAll({ type: "window" }).then(c => c[0] ? c[0].focus() : self.clients.openWindow("./"))); });

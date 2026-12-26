@@ -43,10 +43,7 @@ async function panel() {
   };
   tocar("#act", panel); tocar("#puerta", porteria); tocar("#chau", salir);
   tocar("#avisos", async b => {
-    if (!("PushManager" in window) || await Notification.requestPermission() !== "granted") throw new Error("Permití las notificaciones. En iPhone, primero agregá la app a la pantalla de inicio.");
-    const reg = await navigator.serviceWorker.ready, { clave } = await api("avisos");
-    const s = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(clave.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)) });
-    await api("avisos", { endpoint: s.endpoint }); b.textContent = "Avisos activados";
+    await suscribir("avisos"); b.textContent = "Avisos activados";
   });
   tocar("#excel", () => bajarCSV("camping", [["Apellido", "Nombre", "DNI", "Legajo", "Categoría", "Estado", "Grupo familiar", "Registrado"], ...D.personas.map(p => [p.apellido, p.nombre, p.dni, p.legajo, D.precios.categorias.find(c => c.id === p.categoria)?.nombre, ESTADOS[p.estado], p.familia.map(f => [f.nombre, f.parentesco, f.dni].filter(Boolean).join(" ")).join(" / "), fecha(p.creado)])]));
 }
@@ -79,10 +76,16 @@ function verPrecios(P) {
     <div class="caja"><h2>Invitados</h2><div class="fila">${n("inv", P.invitado, "Precio c/u")}${n("max", P.maxInvitados, "Máximo")}</div></div>
     <div class="caja"><h2>Reglas</h2>${REGLAS.map(([k, t]) => `<label class="check"><input type="checkbox" name="${k}" ${R[k] ? "checked" : ""}><span>${t}</span></label>`).join("")}
     <label>Tarifa general de los lunes<select name="lunes" style="display:block;width:100%">${[["", "La elige portería"], ["semana", "Martes a jueves"], ["finde", "Viernes a domingo"]].map(([v, t]) => `<option value="${v}" ${v === (R.lunes || "") ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
+    <div class="caja"><h2>Feriados</h2><label>Los nacionales se cargan solos. Acá agregá otros, una fecha por línea (día/mes/año). Esos días se cobra la tarifa de viernes a domingo.<textarea name="feriados" rows="5" style="display:block;width:100%">${(P.feriados || []).map(f => f.split("-").reverse().join("/")).join("\n")}</textarea></label></div>
     <p class="error" aria-live="polite"></p><button class="pri">Guardar ajustes</button></form>`;
   enviar(async c => {
     const v = k => +c[k].value;
-    await api("guardarPrecios", { precios: { categorias: P.categorias.map((x, i) => ({ id: x.id, adulto: v("a" + i), menor: v("m" + i), auto: v("e" + i), invita: c["i" + i].checked })), general: { semana: { adulto: v("sa"), menor: v("sm") }, finde: { adulto: v("fa"), menor: v("fm") }, auto: v("ga") }, invitado: v("inv"), maxInvitados: v("max"), reglas: { ...Object.fromEntries(REGLAS.map(([k]) => [k, c[k].checked])), lunes: c.lunes.value } } });
+    const feriados = c.feriados.value.split("\n").map(l => l.trim()).filter(Boolean).map(l => {
+      const m = l.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (!m) throw new Error("Fecha mal escrita: " + l);
+      return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+    });
+    await api("guardarPrecios", { precios: { feriados, categorias: P.categorias.map((x, i) => ({ id: x.id, adulto: v("a" + i), menor: v("m" + i), auto: v("e" + i), invita: c["i" + i].checked })), general: { semana: { adulto: v("sa"), menor: v("sm") }, finde: { adulto: v("fa"), menor: v("fm") }, auto: v("ga") }, invitado: v("inv"), maxInvitados: v("max"), reglas: { ...Object.fromEntries(REGLAS.map(([k]) => [k, c[k].checked])), lunes: c.lunes.value } } });
     alert("Ajustes guardados."); panel();
   });
 }

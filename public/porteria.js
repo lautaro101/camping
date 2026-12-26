@@ -82,6 +82,18 @@ function porteria() {
   enviar(async c => resultado(await buscar({ dni: c.dni.value })));
   estado(); ponerAlDia();
 }
+// sonido y vibración: uno agudo si pasa, dos si ya había entrado, tres graves si no pasa
+let audio;
+addEventListener("pointerdown", () => { if (!sesion || sesion.rol === "persona") return; try { audio ||= new AudioContext(); audio.resume(); } catch {} });
+function senal(tipo) {
+  const [veces, tono] = { si: [1, 1000], repetido: [2, 650], no: [3, 250] }[tipo];
+  try { navigator.vibrate?.(Array(veces).fill([150, 80]).flat()); } catch {}
+  if (!audio) return;
+  for (let i = 0; i < veces; i++) {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.23;
+    o.frequency.value = tono; g.gain.value = 0.3; o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.15);
+  }
+}
 async function escanear(boton) {
   boton.disabled = true;
   try {
@@ -99,7 +111,7 @@ async function escanear(boton) {
       const r = jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
       if (r?.data.startsWith("CAMP:")) {
         try { return resultado(await buscar({ qr: r.data })); }
-        catch (e) { porteria(); return avisoError(e); }
+        catch (e) { senal("no"); porteria(); return avisoError(e); }
       }
     }
     setTimeout(leer, 200);
@@ -129,7 +141,7 @@ function cobro(cuenta, registro) {
 const pie = `<div class="caja"><h2 id="total"></h2><div id="medios"><label class="check"><input type="radio" name="medio" value="efectivo"><span>Efectivo</span></label><label class="check"><input type="radio" name="medio" value="transferencia"><span>Transferencia</span></label></div></div><p class="error" aria-live="polite"></p><button class="pri">Registrar ingreso</button>`;
 // selector de tarifa general según el día
 function tarifaHoy(P) {
-  const d = new Date(hoy() + "T12:00:00").getDay(), t = d >= 2 && d <= 4 ? "semana" : d === 1 ? reglas(P).lunes || "" : "finde";
+  const d = new Date(hoy() + "T12:00:00").getDay(), t = P.feriados?.includes(hoy()) ? "finde" : d >= 2 && d <= 4 ? "semana" : d === 1 ? reglas(P).lunes || "" : "finde";
   return `<label>Tarifa general<select name="tarifa" required style="display:block;width:100%">${t ? "" : '<option value="">Lunes: elegí la tarifa</option>'}<option value="semana" ${t === "semana" ? "selected" : ""}>Martes a jueves</option><option value="finde" ${t === "finde" ? "selected" : ""}>Viernes a domingo</option></select></label>`;
 }
 const sinComas = n => n.replace(/,/g, "").trim();
@@ -156,6 +168,7 @@ async function historial(p) {
 async function resultado(p) {
   const H = await historial(p);
   const P = guardado("precios"), cat = P?.categorias.find(c => c.id === p.categoria), si = p.estado === "aprobada", R = P && reglas(P);
+  senal(!si ? "no" : H.horas.length ? "repetido" : "si");
   pantalla(`${p.local ? `<p class="caja"><b>Sin señal.</b> Datos guardados el ${fecha(p.local)}</p>` : ""}<div class="semaforo ${si ? "si" : ""}">${si ? "PUEDE PASAR" : "NO PUEDE PASAR"}</div><div class="caja" style="text-align:center">${p.foto ? `<img class="foto" style="width:240px;height:240px" src="${esc(p.foto)}" alt="Foto">` : `<p><b>${p.local && p.fv !== p.v ? "Foto no descargada" : "Sin foto"}: pedí el DNI.</b></p>`}<h2>${esc(p.apellido)}, ${esc(p.nombre)}</h2><small>DNI ${ocultar(p.dni)} · ${ESTADOS[p.estado]}</small>${cat ? `<p><b>${esc(cat.nombre)}</b></p>` : ""}</div>
   ${H.horas.length ? `<div class="caja" role="alert" style="border:3px solid var(--aviso)"><b style="color:var(--aviso)">Ya ingresó hoy a las ${H.horas.join(" y ")}</b><small>${[H.titular && "Afiliado", ...H.nombres].filter(Boolean).map(esc).join(", ")}${H.invitados ? ". Invitados usados: " + H.invitados : ""}</small></div>` : ""}
   ${!si ? "" : !cat ? '<p class="caja">No tengo su categoría o los precios. El delegado tiene que asignarla; después actualizá con señal.</p>' : `<form id="cobro">

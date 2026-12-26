@@ -113,6 +113,12 @@ async function mostrarQR(p, nuevo) {
   caja.innerHTML = `<img class="qr" src="${qrImagen(texto)}" alt="Código QR de acceso"><small>Mostralo en la entrada. Vence en <b id="queda"></b></small>`;
   reloj = setInterval(tic, 1000); tic();
 }
+async function suscribir(ruta) {
+  if (!("PushManager" in window) || await Notification.requestPermission() !== "granted") throw new Error("Permití las notificaciones. En iPhone, primero agregá la app a la pantalla de inicio.");
+  const reg = await navigator.serviceWorker.ready, { clave } = await api(ruta);
+  const s = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(clave.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)) });
+  await api(ruta, { endpoint: s.endpoint });
+}
 async function miTarjeta() {
   const dibujar = (p, vieja) => {
     pantalla(`<div class="caja carnet"><img class="logo" src="logo.png" alt="Camping UOM">${p.foto ? `<img class="foto" src="${esc(p.foto)}" alt="Foto">` : `<div class="foto inicial" aria-hidden="true">${esc([...p.nombre][0] + [...p.apellido][0])}</div>`}<h2>${esc(p.nombre)} ${esc(p.apellido)}</h2><small>DNI ${ocultar(p.dni)}${p.legajo ? " · Legajo " + esc(p.legajo) : ""}</small>
@@ -122,6 +128,10 @@ async function miTarjeta() {
     ${vieja ? "<small>Sin conexión: se muestra la última copia guardada.</small>" : ""}</div>
     <p class="error"></p><button class="pri" id="act">Actualizar</button><button id="editar">Cambiar mis datos</button><button id="chau">Cerrar sesión</button>`);
     if (p.estado === "aprobada") mostrarQR(p);
+    if (p.estado === "pendiente") {
+      $("#act").insertAdjacentHTML("beforebegin", '<button class="pri" id="avisame">Avisarme cuando me aprueben</button>');
+      tocar("#avisame", async b => { await suscribir("avisame"); b.textContent = "Listo, te avisamos"; });
+    }
     tocar("#act", miTarjeta); tocar("#editar", () => formulario(p)); tocar("#chau", salir);
   };
   // se muestra la copia guardada al instante, para que ande sin señal

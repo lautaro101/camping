@@ -100,11 +100,42 @@ function calcular(P, p, c, general) {
   return g ? cat.adulto * (c.titular ? 1 : 0) + g.adulto * n(c.adulto) + g.menor * menores + P.invitado * n(c.invitados) + cat.auto * n(c.autos) : null;
 }
 
+// feriados de internet (este año y el que viene); se guardan en config y se renuevan una vez por día
+const FUENTES = [a => "https://api.argentinadatos.com/v1/feriados/" + a, a => "https://date.nager.at/api/v3/PublicHolidays/" + a + "/AR"];
+export async function feriadosWeb(env) {
+  const g = JSON.parse((await env.DB.prepare("SELECT v FROM config WHERE k = 'feriados'").first())?.v || "null") || { hasta: 0, fechas: [] };
+  if (Date.now() < g.hasta) return g.fechas;
+  const anio = new Date(Date.now() - 3 * 3600000).getUTCFullYear(), fechas = new Set(g.fechas.filter(f => f >= anio + "-"));
+  let bien = false;
+  for (const a of [anio, anio + 1]) {
+    for (const url of FUENTES) {
+      try {
+        const r = await fetch(url(a), { signal: AbortSignal.timeout(4000) });
+        const L = r.ok ? (await r.json()).map(x => x.fecha || x.date).filter(f => /^\d{4}-\d\d-\d\d$/.test(f) && f.startsWith(a + "-")) : [];
+        if (!L.length) continue;
+        [...fechas].filter(f => f.startsWith(a + "-")).forEach(f => fechas.delete(f));
+        L.forEach(f => fechas.add(f)); if (a === anio) bien = true; break;
+      } catch (e) { console.log("feriados", e.message); }
+    }
+  }
+  const nuevo = { hasta: Date.now() + (bien ? 24 : 1) * 3600000, fechas: [...fechas].sort() };   // si falló, reintenta en 1 hora
+  await env.DB.prepare("INSERT OR REPLACE INTO config (k, v) VALUES ('feriados', ?)").bind(JSON.stringify(nuevo)).run();
+  return nuevo.fechas;
+}
+
 const rutas = {
   persona: {
     async yo(b, env, ctx, s) {
       const p = await persona(env, "id", s.quien);
       return p ? json({ ...completa(p), qr: p.qr, categoriaNombre: (await precios(env)).categorias.find(c => c.id === p.categoria)?.nombre || "" }) : error("Tu registro fue dado de baja.", 401);
+    },
+    async avisame(b, env, ctx, s) {
+      if (b.endpoint) {
+        const e = String(b.endpoint);
+        if (!e.startsWith("https://") || e.length > 1000) return error("Pedido inválido.");
+        await env.DB.prepare("INSERT OR REPLACE INTO config (k, v) VALUES (?, ?)").bind("aviso:" + s.quien, e).run();
+      }
+      return json({ clave: (await claves(env)).pub });
     },
     async cambiar(b, env, ctx, s) {
       const d = datos(b), p = await persona(env, "id", s.quien);
@@ -130,12 +161,14 @@ const rutas = {
       const cat = b.categoria === undefined ? p.categoria : txt(b.categoria);
       if (b.estado === "aprobada" && !(await precios(env)).categorias.some(c => c.id === cat)) return error("Elegí la categoría antes de aprobar.");
       await env.DB.prepare("UPDATE personas SET estado = ?, categoria = ? WHERE id = ?").bind(b.estado, cat, p.id).run();
+      if (b.estado === "aprobada" && p.estado !== "aprobada") ctx?.waitUntil(avisar(env, p.id));
       return json({ ok: true });
     },
     async guardarPrecios(b, env) {
       const v = b.precios, base = await precios(env);
       const par = x => ({ adulto: plata(x?.adulto), menor: plata(x?.menor) });
       const nuevo = {
+        feriados: (Array.isArray(v?.feriados) ? v.feriados : base.feriados || []).filter(f => /^\d{4}-\d\d-\d\d$/.test(f)).slice(0, 80),
         categorias: base.categorias.map(c => { const n = v?.categorias?.find(x => x.id === c.id); return n ? { ...c, ...par(n), auto: plata(n.auto), invita: !!n.invita } : c; }),
         general: { semana: par(v?.general?.semana), finde: par(v?.general?.finde), auto: plata(v?.general?.auto) },
         invitado: plata(v?.invitado), maxInvitados: Math.min(plata(v?.maxInvitados), 20),
@@ -181,7 +214,9 @@ const rutas = {
     async padron(b, env) {   // lista para trabajar sin señal (del QR solo viaja la huella, no sirve para copiar tarjetas)
       const r = (await env.DB.prepare("SELECT id,dni,nombre,apellido,estado,categoria,familia,qr, length(foto) || ':' || substr(foto,-32) AS v FROM personas").all()).results;
       const H = await deHoy(env);
-      return json({ precios: await precios(env), personas: await Promise.all(r.map(async p => ({ id: p.id, dni: p.dni, nombre: p.nombre, apellido: p.apellido, estado: p.estado, categoria: p.categoria, familia: JSON.parse(p.familia), h: await sha(p.qr), v: p.v, hoy: H.filter(i => i.persona === p.id) }))) });
+      const P = await precios(env);
+      P.feriados = [...new Set([...(P.feriados || []), ...await feriadosWeb(env)])];
+      return json({ precios: P, personas: await Promise.all(r.map(async p => ({ id: p.id, dni: p.dni, nombre: p.nombre, apellido: p.apellido, estado: p.estado, categoria: p.categoria, familia: JSON.parse(p.familia), h: await sha(p.qr), v: p.v, hoy: H.filter(i => i.persona === p.id) }))) });
     },
     async fotos(b, env) {
       const ids = (Array.isArray(b.ids) ? b.ids : []).slice(0, 25).map(x => txt(x));

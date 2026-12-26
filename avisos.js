@@ -15,8 +15,10 @@ export async function claves(env) {
   return JSON.parse(c);
 }
 
-export async function avisar(env) {
-  const subs = (await env.DB.prepare("SELECT endpoint FROM suscripciones").all()).results;
+// sin id avisa a los delegados; con id, al afiliado
+export async function avisar(env, id) {
+  const subs = id ? (await env.DB.prepare("SELECT v AS endpoint FROM config WHERE k = ?").bind("aviso:" + id).all()).results
+    : (await env.DB.prepare("SELECT endpoint FROM suscripciones").all()).results;
   if (!subs.length) return;
   const { pub, priv } = await claves(env), llave = await crypto.subtle.importKey("jwk", priv, ALG, false, ["sign"]);
   for (const { endpoint } of subs) {
