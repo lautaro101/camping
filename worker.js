@@ -186,7 +186,7 @@ const rutas = {
   delegado: {
     async lista(b, env) {
       const [p] = await env.DB.batch(["SELECT id,dni,nombre,apellido,legajo,familia,estado,categoria,creado, foto <> '' AS conFoto FROM personas ORDER BY creado DESC"].map(q => env.DB.prepare(q)));
-      return json({ personas: p.results.map(publica), precios: await precios(env) });
+      return json({ personas: p.results.map(publica), precios: await precios(env), feriadosAuto: await feriadosWeb(env) });
     },
     async foto(b, env) { const p = await persona(env, "id", txt(b.id)); return p ? json({ foto: p.foto }) : error("No existe.", 404); },
     async estado(b, env, ctx) {
@@ -259,12 +259,25 @@ const rutas = {
       if (!ids.length) return json({ fotos: [] });
       return json({ fotos: (await env.DB.prepare(`SELECT id, foto FROM personas WHERE id IN (${ids.map(() => "?")})`).bind(...ids).all()).results });
     },
-    async caja(b, env, ctx, s) {   // totales de un día (hora argentina)
-      const desde = Date.parse(txt(b.dia, 10) + "T00:00:00-03:00");
-      if (!desde) return error("Fecha inválida.");
-      const r = (await env.DB.prepare("SELECT * FROM ingresos WHERE fecha >= ? AND fecha < ? ORDER BY fecha DESC").bind(desde, desde + DIA).all()).results;
+    async caja(b, env, ctx, s) {   // totales de un día, un fin de semana o la temporada (hora argentina)
+      const elegido = Date.parse(txt(b.dia, 10) + "T00:00:00-03:00");
+      if (!elegido) return error("Fecha inválida.");
+      let desde = elegido, hasta = elegido + DIA;
+      const f = new Date(elegido - 3 * 3600000);
+      if (b.periodo === "finde") {   // sábado y domingo; de lunes a viernes, el anterior
+        desde = elegido - ((f.getUTCDay() + 1) % 7) * DIA; hasta = desde + 2 * DIA;
+      } else if (b.periodo === "temporada") {   // del 1 de octubre al 30 de abril
+        const a = f.getUTCFullYear() - (f.getUTCMonth() >= 9 ? 0 : 1);
+        desde = Date.parse(a + "-10-01T00:00:00-03:00"); hasta = Date.parse((a + 1) + "-05-01T00:00:00-03:00");
+      }
+      const r = (await env.DB.prepare("SELECT * FROM ingresos WHERE fecha >= ? AND fecha < ? ORDER BY fecha DESC").bind(desde, hasta).all()).results;
       const ok = r.filter(i => !i.anulado), suma = m => ok.filter(i => i.medio === m).reduce((n, i) => n + i.total, 0);
-      return json({ efectivo: suma("efectivo"), transferencia: suma("transferencia"), personas: ok.reduce((n, i) => n + i.cantidad, 0), ingresos: s.rol === "delegado" ? r : [] });
+      const dias = {};
+      for (const i of ok) {
+        const d = new Date(i.fecha - 3 * 3600000).toISOString().slice(0, 10), x = dias[d] ||= { dia: d, total: 0, personas: 0 };
+        x.total += i.total; x.personas += i.cantidad;
+      }
+      return json({ desde, hasta: hasta - DIA, dias: Object.values(dias), efectivo: suma("efectivo"), transferencia: suma("transferencia"), personas: ok.reduce((n, i) => n + i.cantidad, 0), ingresos: s.rol === "delegado" ? r : [] });
     },
     async ingreso(b, env) {   // puede llegar tarde (hecho sin señal): se anota siempre, con su hora real
       const general = b.general === true, id = general ? "general" : txt(b.id), ahora = Date.now(), f = Number(b.fecha);
