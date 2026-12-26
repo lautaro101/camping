@@ -44,6 +44,24 @@ label[for]{margin:0}
 .pc #lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0 12px;align-items:start}
 .pc #lista>form{grid-column:1/-1}
 #instalar{max-width:480px;margin:12px auto}
+@media (min-width:820px){
+/* inicio e ingresos: marca a la izquierda, formulario a la derecha */
+.pc main:has(.hero){max-width:980px;min-height:88vh;display:grid;grid-template-columns:1.15fr 1fr;grid-template-rows:1fr auto auto 1fr;column-gap:36px}
+.pc .hero{grid-column:1;grid-row:1/-1;align-self:stretch;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:40px}.pc .hero img{width:170px}.pc .hero h1{font-size:2.2rem}
+.pc main:has(.hero)>:not(.hero){grid-column:2}.pc main:has(.hero) .acceso{grid-row:2;margin:0;padding:28px}
+/* tarjeta del afiliado a la izquierda, datos y botones a la derecha */
+.pc main:has(.carnet){max-width:940px;display:grid;grid-template-columns:520px 1fr;column-gap:28px;align-content:center;min-height:88vh;grid-auto-rows:min-content}
+.pc .carnet{grid-column:1;grid-row:1/span 8;margin:0}.pc main:has(.carnet)>:not(.carnet){grid-column:2}
+/* portería en dos columnas */
+.pc main:has(#escanear){max-width:940px;display:grid;grid-template-columns:1.2fr 1fr;column-gap:24px;align-content:start;align-items:start}
+.pc main:has(#escanear)>*{grid-column:1}.pc main:has(#escanear)>h1{grid-column:1/-1}.pc main:has(#escanear)>.fila{grid-column:2;grid-row:2}.pc main:has(#escanear)>#estado{grid-column:2;grid-row:3}
+.pc main:has(.hero)>.enlace{grid-row:3}
+/* delegado: menú lateral */
+.pc main:has(.pest){max-width:1280px;display:grid;grid-template-columns:200px 1fr 260px;column-gap:20px;align-content:start;align-items:start}
+.pc main:has(.pest)>*{grid-column:2/-1}.pc main:has(.pest)>h1{grid-column:1/-1}
+.pc main:has(.pest)>.pest{grid-column:1;grid-row:2/span 6;flex-direction:column;position:sticky;top:16px;margin:0}.pc .pest button{flex:none;text-align:left;width:100%}
+.pc main:has(.pest)>label:has(#q){grid-column:2;grid-row:2}.pc main:has(.pest)>label:has(#filtro){grid-column:3;grid-row:2}
+}
 /* acceso */
 .hero{position:relative;overflow:hidden;text-align:center;color:#fff;background:linear-gradient(160deg,#24883d,#0d3f1b);border-radius:28px;padding:32px 20px 60px}
 .hero::after{content:"";position:absolute;right:-70px;top:-60px;width:220px;height:220px;background:url(emblema.png) center/contain no-repeat;filter:brightness(0) invert(1);opacity:.08;transform:rotate(18deg)}
