@@ -121,11 +121,12 @@ async function suscribir(ruta) {
 }
 async function miTarjeta() {
   const dibujar = (p, vieja) => {
-    pantalla(`<div class="caja carnet"><img class="logo" src="logo.png" alt="Camping UOM">${p.foto ? `<img class="foto" src="${esc(p.foto)}" alt="Foto">` : `<div class="foto inicial" aria-hidden="true">${esc([...p.nombre][0] + [...p.apellido][0])}</div>`}<h2>${esc(p.nombre)} ${esc(p.apellido)}</h2><small>DNI ${ocultar(p.dni)}${p.legajo ? " · Legajo " + esc(p.legajo) : ""}</small>
-    <p><span class="sello ${esc(p.estado)}">${ESTADOS[p.estado]}</span></p>${p.categoriaNombre ? `<p>${esc(p.categoriaNombre)}</p>` : ""}
-    ${p.estado === "aprobada" ? '<div id="acceso"></div>' : p.estado === "pendiente" ? "<p>El delegado tiene que aprobar tu registro.</p>" : "<p>Hablá con el delegado.</p>"}
-    ${p.familia.length ? `<p><b>Grupo familiar</b><br>${p.familia.map(f => esc(f.nombre) + (f.parentesco ? " (" + esc(f.parentesco) + ")" : "")).join("<br>")}</p>` : ""}
-    ${vieja ? "<small>Sin conexión: se muestra la última copia guardada.</small>" : ""}</div>
+    pantalla(`<article class="carnet">
+    <header><img src="emblema.png" alt=""><span>CAMPING UOM<small>Tarjeta de afiliado</small></span><span class="sello ${esc(p.estado)}">${ESTADOS[p.estado]}</span></header>
+    <div class="titular">${p.foto ? `<img class="foto" src="${esc(p.foto)}" alt="Foto">` : `<div class="foto inicial" aria-hidden="true">${esc([...p.nombre][0] + [...p.apellido][0])}</div>`}<div><h2>${esc(p.nombre)} ${esc(p.apellido)}</h2><p>DNI ${ocultar(p.dni)}${p.legajo ? " · Legajo " + esc(p.legajo) : ""}</p>${p.categoriaNombre ? `<p><b>${esc(p.categoriaNombre)}</b></p>` : ""}</div></div>
+    <div class="pase">${p.estado === "aprobada" ? '<div id="acceso"></div>' : p.estado === "pendiente" ? "<p>El delegado tiene que aprobar tu registro.</p>" : "<p>Hablá con el delegado.</p>"}</div></article>
+    ${p.familia.length ? `<div class="caja"><b>Grupo familiar</b><br>${p.familia.map(f => esc(f.nombre) + (f.parentesco ? " (" + esc(f.parentesco) + ")" : "")).join("<br>")}</div>` : ""}
+    ${vieja ? "<small>Sin conexión: se muestra la última copia guardada.</small>" : ""}
     <p class="error"></p><button class="pri" id="act">Actualizar</button><button id="editar">Cambiar mis datos</button><button id="chau">Cerrar sesión</button>`);
     if (p.estado === "aprobada") mostrarQR(p);
     if (p.estado === "pendiente") {

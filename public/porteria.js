@@ -71,11 +71,11 @@ async function buscar({ qr, dni }) {
   }
 }
 function porteria() {
-  pantalla(`<h1>Portería</h1><video id="video" playsinline muted hidden></video><button class="pri" id="escanear">Escanear tarjeta</button>
+  pantalla(`<h1>Portería</h1><video id="video" playsinline muted hidden></video><button class="pri grande" id="escanear">Escanear tarjeta</button>
+  <form class="caja"><label>O buscar por DNI<input name="dni" inputmode="numeric" required></label><button>Buscar</button></form><p class="error" aria-live="polite"></p>
+  <div class="fila"><button id="general">Público general</button><button id="caja">Caja de hoy</button></div>
   <p class="caja" id="estado"></p>
-  <button id="general">Público general (sin tarjeta)</button><button id="caja">Caja de hoy</button>
-  <form class="caja"><label>O buscar por DNI<input name="dni" inputmode="numeric" required></label><button class="pri">Buscar</button></form><p class="error" aria-live="polite"></p>
-  ${sesion.rol === "delegado" ? '<button id="volver">Volver al panel</button>' : '<button id="chau">Cerrar sesión</button>'}`);
+  ${sesion.rol === "delegado" ? '<button id="volver">Volver al panel</button>' : '<button class="enlace" id="chau">Cerrar sesión</button>'}`);
   tocar("#volver", panel); tocar("#chau", salir); tocar("#escanear", escanear); tocar("#general", publico);
   tocar("#caja", async () => { await enviarCola(); const r = await api("caja", { dia: hoy() }, 8000), n = (await pendientes()).length;
     alert("Hoy\nEfectivo: " + pesos(r.efectivo) + "\nTransferencia: " + pesos(r.transferencia) + "\nPersonas: " + r.personas + (n ? "\n\nHay " + n + " ingresos sin enviar que todavía no están sumados." : "")); });

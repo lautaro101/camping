@@ -1,5 +1,5 @@
 // guarda la app para que abra sin señal; prueba por internet y, si tarda más de 3 segundos, usa la copia
-const CACHE = "camping-18", ARCHIVOS = ["./", "app.js", "delegado.js", "porteria.js", "inicio.js", "qrcode.js", "jsqr.js", "manifest.webmanifest", "icon-192.png", "logo.png", "emblema.png"];
+const CACHE = "camping-20", ARCHIVOS = ["./", "app.js", "delegado.js", "porteria.js", "inicio.js", "qrcode.js", "jsqr.js", "manifest.webmanifest", "icon-192.png", "logo.png", "emblema.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", e => {

@@ -55,8 +55,18 @@ label[for]{margin:0}
 .acceso button{border-radius:14px;min-height:52px}
 .acceso .pri{background:linear-gradient(160deg,#24883d,#14602a);border-color:transparent;color:#fff;font-weight:700;box-shadow:0 6px 16px rgba(20,96,42,.35)}
 .enlace{display:block;margin-inline:auto}
+.grande{min-height:96px;font-size:1.35rem;font-weight:700}
+.ficha>summary{cursor:pointer;padding:4px 0;min-height:36px}.ficha details{margin-top:10px}
+details>summary{cursor:pointer}
 .inicial{display:grid;place-items:center;font-size:3.5rem;font-weight:800;text-transform:uppercase;color:var(--verde)}
-.carnet{text-align:center;border-top:8px solid var(--verde)}.carnet .qr{width:230px;max-width:100%;background:#fff;padding:12px;border-radius:12px;display:block;margin:10px auto}
+.carnet{position:relative;overflow:hidden;color:#fff;background:linear-gradient(160deg,#24883d,#0d3f1b);border-radius:24px;padding:16px;margin-bottom:12px;box-shadow:0 14px 34px rgba(0,0,0,.25)}
+.carnet::after{content:"";position:absolute;right:-70px;top:30px;width:220px;height:220px;background:url(emblema.png) center/contain no-repeat;filter:brightness(0) invert(1);opacity:.08;transform:rotate(18deg);pointer-events:none}
+.carnet header{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.08em}.carnet header img{width:44px;filter:brightness(0) invert(1)}
+.carnet header small{display:block;color:inherit;font-weight:400;letter-spacing:0;opacity:.8}.carnet header .sello{margin-left:auto;letter-spacing:0;border:1px solid rgba(255,255,255,.6)}
+.titular{display:flex;align-items:center;gap:14px;margin:16px 0}.titular .foto{width:92px;height:112px;margin:0;flex:none;border:2px solid #fff}.titular .inicial{font-size:2rem;color:#14602a;background:#fff}
+.titular h2{margin:0 0 4px;color:#fff;font-size:1.3rem;overflow-wrap:anywhere}.titular p{margin:0;opacity:.9}
+.pase{--mal:#b3261e;position:relative;z-index:1;background:#fff;color:#14231a;border-radius:18px;padding:12px;text-align:center}.pase small{color:#4a5a50}
+.carnet .qr{width:230px;max-width:100%;background:#fff;padding:12px;border-radius:12px;display:block;margin:10px auto}
 .sello{display:inline-block;border-radius:99px;padding:4px 16px;font-weight:800;color:#fff;background:#8a5a00}.sello.aprobada{background:#1b7a4f}.sello.rechazada,.sello.baja{background:#b3261e}
 .semaforo{border-radius:12px;padding:14px;text-align:center;font-size:1.5rem;font-weight:800;color:#fff;background:#b3261e;margin-bottom:10px}.semaforo.si{background:#1b7a4f}
 .check{display:flex;gap:10px;align-items:center;font-weight:400}.check input{width:24px;height:24px;min-height:0;margin:0;flex:none}
