@@ -1,24 +1,26 @@
 /* ---------- delegado ---------- */
-let pest = "pendiente", pestVista = "";
+let pest = "pendiente", pestVista = "", catVista = "todas";
 const sinAcentos = t => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 async function panel() {
   let D; try { D = await api("lista"); } catch (e) { if (!sesion) return; pantalla(`<p class="error">${esc(e.message)}</p><button id="r">Reintentar</button>`); return tocar("#r", panel); }
   const misma = pestVista === pest && $("#q"), antes = misma ? { q: $("#q").value, y: scrollY } : null;
   pestVista = pest;
   pantalla(`<h1>Panel del delegado</h1><div class="pest">${[["pendiente", "Pendientes"], ["todos", "Todos"], ["caja", "Caja"], ["precios", "Ajustes"]].map(([k, t]) => `<button data-p="${k}" class="${k === pest ? "pri" : ""}">${t}${k === "pendiente" ? " (" + D.personas.filter(p => p.estado === k).length + ")" : ""}</button>`).join("")}</div>
-  <label ${pest === "caja" || pest === "precios" ? "hidden" : ""}>Buscar<input id="q" placeholder="Nombre o DNI"></label><p class="error"></p><div id="lista"></div>
+  <label ${pest === "caja" || pest === "precios" ? "hidden" : ""}>Buscar<input id="q" placeholder="Nombre o DNI"></label>
+  <label ${pest === "caja" || pest === "precios" ? "hidden" : ""}>Categoría<select id="filtro" style="display:block;width:100%">${[["todas", "Todas"], ["", "Sin categoría"], ...D.precios.categorias.map(c => [c.id, c.nombre])].map(([v, t]) => `<option value="${esc(v)}" ${v === catVista ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label><p class="error"></p><div id="lista"></div>
   <div class="fila"><button class="pri" id="act">Actualizar</button><button id="puerta">Ir a portería</button></div><details class="caja"><summary>Más opciones</summary><button id="avisos">Activar avisos en este celular</button><button id="excel">Descargar para Excel</button><button id="chau">Cerrar sesión</button></details>`);
   const pintar = () => {
     const q = sinAcentos($("#q").value.trim()), hay = t => sinAcentos(t).includes(q);
     if (pest === "caja") return verCaja();
     if (pest === "precios") return verPrecios(D.precios);
-    $("#lista").innerHTML = (D.personas.filter(p => (pest === "todos" || p.estado === pest) && hay(p.nombre + " " + p.apellido + " " + p.dni)).map(p => `<div class="caja" data-id="${esc(p.id)}"><details class="ficha" ${pest === "pendiente" ? "open" : ""}><summary><b>${esc(p.apellido)}, ${esc(p.nombre)}</b> <span class="sello ${esc(p.estado)}">${ESTADOS[p.estado]}</span></summary><small>DNI ${esc(p.dni)}${p.legajo ? " · Legajo " + esc(p.legajo) : ""} · se registró el ${fecha(p.creado)}</small>${p.familia.map(f => `<small>+ ${esc([f.nombre, f.parentesco, f.dni].filter(Boolean).join(" · "))}</small>`).join("")}
+    $("#lista").innerHTML = (D.personas.filter(p => (pest === "todos" || p.estado === pest) && (catVista === "todas" || (p.categoria || "") === catVista) && hay(p.nombre + " " + p.apellido + " " + p.dni)).map(p => `<div class="caja" data-id="${esc(p.id)}"><details class="ficha" ${pest === "pendiente" ? "open" : ""}><summary><b>${esc(p.apellido)}, ${esc(p.nombre)}</b> <span class="sello ${esc(p.estado)}">${ESTADOS[p.estado]}</span></summary><small>DNI ${esc(p.dni)}${p.legajo ? " · Legajo " + esc(p.legajo) : ""} · se registró el ${fecha(p.creado)}</small>${p.familia.map(f => `<small>+ ${esc([f.nombre, f.parentesco, f.dni].filter(Boolean).join(" · "))}</small>`).join("")}
         <label>Categoría<select data-cat style="display:block;width:100%"><option value="">Elegir…</option>${D.precios.categorias.map(c => `<option value="${esc(c.id)}" ${c.id === p.categoria ? "selected" : ""}>${esc(c.nombre)}</option>`).join("")}</select></label>
         ${p.conFoto ? `<img class="foto" hidden alt="Foto de ${esc(p.nombre)}"><button data-a="foto">Ver foto</button>` : "<small>Sin foto</small>"}<div class="fila">${p.estado === "aprobada" ? '<button data-a="baja">Dar de baja</button>' : '<button class="pri" data-a="aprobada">Aprobar</button>'}${p.estado === "pendiente" ? '<button data-a="rechazada">Rechazar</button>' : ""}</div><details><summary>Más opciones</summary><div class="fila"><button data-a="reset">Clave olvidada</button><button class="rojo" data-a="borrar">Borrar</button></div></details></details></div>`)
     ).join("") || "<p>No hay nada para mostrar.</p>";
   };
   if (antes) $("#q").value = antes.q;
   pintar(); $("#q").oninput = pintar;
+  $("#filtro").onchange = e => { catVista = e.target.value; pintar(); };
   if (antes) scrollTo(0, antes.y);
   document.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { pest = b.dataset.p; panel(); });
   $("#lista").onclick = async e => {

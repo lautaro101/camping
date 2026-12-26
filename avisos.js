@@ -16,13 +16,14 @@ export async function claves(env) {
 }
 
 // sin id avisa a los delegados; con id, al afiliado
-export async function avisar(env, id) {
+export async function avisar(env, id, estado) {
   const subs = id ? (await env.DB.prepare("SELECT v AS endpoint FROM config WHERE k = ?").bind("aviso:" + id).all()).results
     : (await env.DB.prepare("SELECT endpoint FROM suscripciones").all()).results;
   if (!subs.length) return;
   const { pub, priv } = await claves(env), llave = await crypto.subtle.importKey("jwk", priv, ALG, false, ["sign"]);
   for (const { endpoint } of subs) {
     try {
+      if (id) await env.DB.prepare("INSERT OR REPLACE INTO config (k, v) VALUES (?, ?)").bind("nov:" + endpoint, estado).run();
       const datos = txt(JSON.stringify({ typ: "JWT", alg: "ES256" })) + "." + txt(JSON.stringify({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 43200, sub: "mailto:avisos@example.com" }));
       const firma = datos + "." + b64(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, llave, new TextEncoder().encode(datos)));
       const r = await fetch(endpoint, { method: "POST", headers: { TTL: "86400", Urgency: "high", Authorization: `vapid t=${firma}, k=${pub}` } });

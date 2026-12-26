@@ -59,6 +59,15 @@ const abiertas = {   // sin sesión
     ctx?.waitUntil(avisar(env));
     return json({ token: await abrir(env, id, "persona") });
   },
+  // la dirección de avisos es secreta: solo la conoce ese celular
+  async novedad(b, env) {
+    const k = "nov:" + String(b.endpoint || "").slice(0, 1000);
+    const v = (await env.DB.prepare("SELECT v FROM config WHERE k = ?").bind(k).first())?.v;
+    if (!v) return json({ texto: "" });
+    await env.DB.prepare("DELETE FROM config WHERE k = ?").bind(k).run();
+    const { caso, nombre } = JSON.parse(v);
+    return json({ texto: (MENSAJES[caso] || "").replaceAll("{nombre}", () => nombre) });
+  },
   async ingresar(b, env) {
     const dni = soloNum(b.dni), k = "dni:" + dni;
     if (await frenado(env, k)) return error("Demasiados intentos. Esperá 15 minutos.", 429);
@@ -123,6 +132,14 @@ export async function feriadosWeb(env) {
   return nuevo.fechas;
 }
 
+// textos de las notificaciones, uno para cada caso
+const MENSAJES = {
+  aprobada: "¡Bienvenido, {nombre}! Tu tarjeta fue aprobada. Ya podés mostrar tu QR en la entrada.",
+  reactivada: "¡Buenas noticias, {nombre}! Tu tarjeta está habilitada otra vez.",
+  baja: "{nombre}, tu tarjeta fue dada de baja. Para más información, hablá con el delegado.",
+  rechazada: "{nombre}, no pudimos aprobar tu registro. Hablá con el delegado para revisarlo."
+};
+
 const rutas = {
   persona: {
     async yo(b, env, ctx, s) {
@@ -161,7 +178,8 @@ const rutas = {
       const cat = b.categoria === undefined ? p.categoria : txt(b.categoria);
       if (b.estado === "aprobada" && !(await precios(env)).categorias.some(c => c.id === cat)) return error("Elegí la categoría antes de aprobar.");
       await env.DB.prepare("UPDATE personas SET estado = ?, categoria = ? WHERE id = ?").bind(b.estado, cat, p.id).run();
-      if (b.estado !== p.estado && ["aprobada", "baja"].includes(b.estado)) ctx?.waitUntil(avisar(env, p.id));
+      const caso = b.estado === "aprobada" && p.estado === "baja" ? "reactivada" : b.estado;
+      if (b.estado !== p.estado && ["aprobada", "baja", "rechazada"].includes(b.estado)) ctx?.waitUntil(avisar(env, p.id, JSON.stringify({ caso, nombre: p.nombre })));
       return json({ ok: true });
     },
     async guardarPrecios(b, env) {
