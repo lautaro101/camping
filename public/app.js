@@ -40,8 +40,8 @@ function inicio() {
   if (sesion?.rol === "persona") return miTarjeta();
   if (sesion?.rol === "delegado") return panel();
   if (sesion?.rol === "porteria") return porteria();
-  pantalla(`<div class="portada"><img class="logo" src="logo.png" alt="Camping UOM"><h1>Tu tarjeta del camping</h1><p>Entrá mostrando el QR desde tu celular.</p></div>
-  <button class="pri" id="ya">Ingresar con mi DNI</button><button id="nuevo">Es mi primera vez: registrarme</button><button class="enlace" id="staff">Soy delegado o portero</button>`);
+  pantalla(`<header class="hero"><img src="emblema.png" alt="Camping UOM"><h1>Tu tarjeta del camping</h1><p>Entrá mostrando el QR desde tu celular.</p></header>
+  <div class="caja acceso"><button class="pri" id="ya">Ingresar con mi DNI</button><button id="nuevo">Es mi primera vez: registrarme</button></div><button class="enlace" id="staff">Soy delegado o portero</button>`);
   tocar("#nuevo", () => formulario()); tocar("#ya", ingreso); tocar("#staff", equipo);
 }
 
@@ -86,9 +86,9 @@ app.onclick = e => {
   const i = b.previousElementSibling, ver = i.type === "password";
   i.type = ver ? "text" : "password"; b.textContent = ver ? "Ocultar" : "Ver"; b.setAttribute("aria-pressed", ver);
 };
-const cabecera = titulo => `<div class="portada chica"><img class="logo" src="logo.png" alt="Camping UOM"><h1>${titulo}</h1></div>`;
+const cabecera = titulo => `<header class="hero"><img src="emblema.png" alt="Camping UOM"><h1>${titulo}</h1><p>Camping UOM</p></header>`;
 function ingreso() {
-  pantalla(`${cabecera("Ingresá a tu tarjeta")}<form class="caja"><label>DNI<input name="dni" inputmode="numeric" autocomplete="username" placeholder="Sin puntos" required></label>${campoClave("clave", "Clave", 'minlength="6" autocomplete="current-password"')}
+  pantalla(`${cabecera("Ingresá a tu tarjeta")}<form class="caja acceso"><label>DNI<input name="dni" inputmode="numeric" autocomplete="username" placeholder="Sin puntos" required></label>${campoClave("clave", "Clave", 'minlength="6" autocomplete="current-password"')}
   <details><summary>Olvidé mi clave</summary><p>Pedile un código al delegado, escribilo acá y arriba poné la clave nueva.</p><label>Código<input name="codigo" autocomplete="off" autocapitalize="characters"></label></details>
   <p class="error" aria-live="polite"></p><button class="pri">Ingresar</button></form><button class="enlace" id="volver">Volver</button>`);
   tocar("#volver", inicio);
@@ -130,7 +130,7 @@ async function miTarjeta() {
   catch (e) { if (!sesion) return; if (copia) dibujar(copia, true); else { pantalla(`<p class="error">${esc(e.message)}</p><button class="pri" id="act">Reintentar</button>`); tocar("#act", miTarjeta); } }
 }
 function equipo() {
-  pantalla(`${cabecera("Ingreso del personal")}<form class="caja"><div class="roles" role="radiogroup" aria-label="Entro como"><label><input type="radio" name="rol" value="porteria" checked><span>Portería</span></label><label><input type="radio" name="rol" value="delegado"><span>Delegado</span></label></div>${campoClave("codigo", "Código", 'autocomplete="current-password"')}<p class="error" aria-live="polite"></p><button class="pri">Ingresar</button></form><button class="enlace" id="volver">Volver</button>`);
+  pantalla(`${cabecera("Ingreso del personal")}<form class="caja acceso"><div class="roles" role="radiogroup" aria-label="Entro como"><label><input type="radio" name="rol" value="porteria" checked><span>Portería</span></label><label><input type="radio" name="rol" value="delegado"><span>Delegado</span></label></div>${campoClave("codigo", "Código", 'autocomplete="current-password"')}<p class="error" aria-live="polite"></p><button class="pri">Ingresar</button></form><button class="enlace" id="volver">Volver</button>`);
   tocar("#volver", inicio);
   enviar(async c => { entrar(await api("equipo", { rol: c.rol.value, codigo: c.codigo.value })); inicio(); });
 }
