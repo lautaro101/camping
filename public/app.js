@@ -105,12 +105,13 @@ async function mostrarQR(p, nuevo) {
   clearInterval(reloj);
   const tic = () => {
     const queda = Math.ceil((t + DURA_QR - Date.now()) / 1000);
-    if (queda > 0 && queda <= DURA_QR / 1000) { $("#queda").textContent = Math.floor(queda / 60) + ":" + String(queda % 60).padStart(2, "0"); return; }
+    if (queda > 0 && queda <= DURA_QR / 1000) { $("#barra").value = queda; $("#queda").textContent = Math.floor(queda / 60) + ":" + String(queda % 60).padStart(2, "0"); return; }
     clearInterval(reloj);
-    caja.innerHTML = '<p role="alert"><b style="color:var(--mal)">Tu código venció.</b><br>Tenés que generar uno nuevo.</p><button class="pri" id="otroQR">Generar código nuevo</button>';
+    caja.classList.remove("zoom"); caja.innerHTML = '<div class="vencido" role="alert"><b>QR vencido</b><button id="otroQR">Generar nuevo</button></div>';
     tocar("#otroQR", () => mostrarQR(p, true));
   };
-  caja.innerHTML = `<img class="qr" src="${qrImagen(texto)}" alt="Código QR de acceso"><small>Mostralo en la entrada. Vence en <b id="queda"></b></small>`;
+  caja.innerHTML = `<button class="codigo" aria-label="Agrandar el código QR"><img class="qr" src="${qrImagen(texto)}" alt="Código QR de acceso"></button><small>Vence en <b id="queda"></b></small><progress id="barra" max="300" value="300" aria-hidden="true"></progress>`;
+  tocar(".codigo", () => caja.classList.toggle("zoom"));
   reloj = setInterval(tic, 1000); tic();
 }
 async function suscribir(ruta) {
@@ -123,8 +124,9 @@ async function miTarjeta() {
   const dibujar = (p, vieja) => {
     pantalla(`<article class="carnet">
     <header><img src="emblema.png" alt=""><span>CAMPING UOM<small>Tarjeta de afiliado</small></span><span class="sello ${esc(p.estado)}">${ESTADOS[p.estado]}</span></header>
-    <div class="titular">${p.foto ? `<img class="foto" src="${esc(p.foto)}" alt="Foto">` : `<div class="foto inicial" aria-hidden="true">${esc([...p.nombre][0] + [...p.apellido][0])}</div>`}<div><h2>${esc(p.nombre)} ${esc(p.apellido)}</h2><p>DNI ${ocultar(p.dni)}${p.legajo ? " · Legajo " + esc(p.legajo) : ""}</p>${p.categoriaNombre ? `<p><b>${esc(p.categoriaNombre)}</b></p>` : ""}</div></div>
-    <div class="pase">${p.estado === "aprobada" ? '<div id="acceso"></div>' : p.estado === "pendiente" ? "<p>El delegado tiene que aprobar tu registro.</p>" : "<p>Hablá con el delegado.</p>"}</div></article>
+    <div class="cuerpo">${p.foto ? `<img class="foto" src="${esc(p.foto)}" alt="Foto">` : `<div class="foto inicial" aria-hidden="true">${esc([...p.nombre][0] + [...p.apellido][0])}</div>`}
+      <div class="datos"><h2>${esc(p.nombre)} ${esc(p.apellido)}</h2><p>DNI ${ocultar(p.dni)}</p>${p.legajo ? `<p>Legajo ${esc(p.legajo)}</p>` : ""}${p.categoriaNombre ? `<p><b>${esc(p.categoriaNombre)}</b></p>` : ""}</div>
+      ${p.estado === "aprobada" ? '<div id="acceso"></div>' : `<div class="aviso">${p.estado === "pendiente" ? "Falta que el delegado te apruebe" : "Hablá con el delegado"}</div>`}</div></article>
     ${p.familia.length ? `<div class="caja"><b>Grupo familiar</b><br>${p.familia.map(f => esc(f.nombre) + (f.parentesco ? " (" + esc(f.parentesco) + ")" : "")).join("<br>")}</div>` : ""}
     ${vieja ? "<small>Sin conexión: se muestra la última copia guardada.</small>" : ""}
     <p class="error"></p><button class="pri" id="act">Actualizar</button><button id="editar">Cambiar mis datos</button><button id="chau">Cerrar sesión</button>`);
