@@ -78,11 +78,21 @@ async function buscar({ qr, dni }) {
   }
 }
 function porteria() {
-  pantalla(`<h1 class="titulo"><img src="emblema.png" alt=""><span>Portería<small>Control de ingreso del Camping UOM</small></span></h1><video id="video" playsinline muted hidden></video><button class="pri grande" id="escanear">Escanear tarjeta</button>
+  pantalla(`<h1 class="titulo"><img src="emblema.png" alt=""><span>Portería<small>Control de ingreso del Camping UOM</small></span><button type="button" class="ayuda" aria-label="Ayuda">?</button></h1><video id="video" playsinline muted hidden></video><button class="pri grande" id="escanear">Escanear tarjeta</button>
   <form class="caja"><label>O buscar por DNI<input name="dni" inputmode="numeric" required></label><button>Buscar</button></form><p class="error" aria-live="polite"></p>
   <div class="fila"><button id="general">Público general</button><button id="caja">Caja de hoy</button></div>
   <p class="caja" id="estado"></p>
   ${sesion.rol === "delegado" ? '<button id="volver">Volver al panel</button>' : '<button class="enlace" id="chau">Cerrar sesión</button>'}`);
+  tocar(".ayuda", () => ayuda([
+    ["Escanear tarjeta", "Abrís la cámara y apuntás al QR de la persona."],
+    ["Buscar por DNI", "Sirve si no anda la cámara o la persona no tiene el celular."],
+    ["Sonidos", "Un pitido: puede pasar. Dos: ya había entrado hoy. Tres graves: no puede pasar."],
+    ["Registrar ingreso", "Marcás quiénes entran, cómo pagan y lo confirmás."],
+    ["Público general", "Para cobrarle a quien no tiene tarjeta."],
+    ["Caja de hoy", "Cuánto se cobró en el día, en efectivo y por transferencia. Necesita señal."],
+    ["Sin señal", "Podés seguir cobrando. Se manda solo cuando vuelve la señal, con la app abierta."],
+    ["¿Cobraste mal?", "Avisale al delegado, que puede anular el cobro."]
+  ]));
   tocar("#volver", panel); tocar("#chau", salir); tocar("#escanear", escanear); tocar("#general", publico);
   tocar("#caja", async () => { await enviarCola(); const r = await api("caja", { dia: hoy() }, 8000), n = (await pendientes()).length;
     alert("Hoy\nEfectivo: " + pesos(r.efectivo) + "\nTransferencia: " + pesos(r.transferencia) + "\nPersonas: " + r.personas + (n ? "\n\nHay " + n + " ingresos sin enviar que todavía no están sumados." : "")); });

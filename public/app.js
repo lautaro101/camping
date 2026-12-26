@@ -32,6 +32,10 @@ async function derivar(dni, clave) {
 function pantalla(html) { clearInterval(reloj); camara?.getTracks().forEach(t => t.stop()); camara = null; app.innerHTML = html; scrollTo(0, 0); }
 const avisoError = e => { const p = $(".error"); p ? (p.textContent = e.message) : alert(e.message); };
 const tocar = (s, fn) => { const b = $(s); if (b) b.onclick = () => Promise.resolve(fn(b)).catch(avisoError); };
+function ayuda(items) {
+  app.insertAdjacentHTML("beforeend", `<dialog class="guia" aria-label="Ayuda"><h2 tabindex="-1" autofocus>¿Qué hace cada cosa?</h2>${items.map(([t, d]) => `<p><b>${t}</b><br>${d}</p>`).join("")}<form method="dialog"><button class="pri">Entendido</button></form></dialog>`);
+  const d = app.lastElementChild; d.onclose = () => d.remove(); d.showModal();
+}
 const enviar = fn => { const f = $("form"); f.onsubmit = async e => { e.preventDefault(); const b = f.querySelector(".pri") || f.querySelector("button:not([type=button])"); b.disabled = true; $(".error").textContent = ""; try { await fn(f.elements); } catch (x) { avisoError(x); } b.disabled = false; }; };
 const salir = async () => { if (sesion?.rol !== "persona") { await enviarCola(); if ((await pendientes()).some(i => !i.error)) return alert("Hay ingresos sin enviar. Buscá señal antes de cerrar sesión."); }
   if (!confirm("¿Cerrar sesión?")) return; await api("salir").catch(() => {}); entrar(null); inicio(); };

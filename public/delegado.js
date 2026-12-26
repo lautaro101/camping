@@ -5,7 +5,7 @@ async function panel() {
   let D; try { D = await api("lista"); } catch (e) { if (!sesion) return; pantalla(`<p class="error">${esc(e.message)}</p><button id="r">Reintentar</button>`); return tocar("#r", panel); }
   const misma = pestVista === pest && $("#q"), antes = misma ? { q: $("#q").value, y: scrollY } : null;
   pestVista = pest;
-  pantalla(`<h1 class="titulo"><img src="emblema.png" alt=""><span>Panel del delegado<small>Afiliados, caja y ajustes del Camping UOM</small></span></h1><div class="pest">${[["pendiente", "Pendientes"], ["todos", "Todos"], ["caja", "Caja"], ["precios", "Ajustes"]].map(([k, t]) => `<button data-p="${k}" class="${k === pest ? "pri" : ""}">${t}${k === "pendiente" ? " (" + D.personas.filter(p => p.estado === k).length + ")" : ""}</button>`).join("")}</div>
+  pantalla(`<h1 class="titulo"><img src="emblema.png" alt=""><span>Panel del delegado<small>Afiliados, caja y ajustes del Camping UOM</small></span><button type="button" class="ayuda" aria-label="Ayuda">?</button></h1><div class="pest">${[["pendiente", "Pendientes"], ["todos", "Todos"], ["caja", "Caja"], ["precios", "Ajustes"]].map(([k, t]) => `<button data-p="${k}" class="${k === pest ? "pri" : ""}">${t}${k === "pendiente" ? " (" + D.personas.filter(p => p.estado === k).length + ")" : ""}</button>`).join("")}</div>
   <label ${pest === "caja" || pest === "precios" ? "hidden" : ""}>Buscar<input id="q" placeholder="Nombre o DNI"></label>
   <label ${pest === "caja" || pest === "precios" ? "hidden" : ""}>Categoría<select id="filtro" style="display:block;width:100%">${[["todas", "Todas"], ["", "Sin categoría"], ...D.precios.categorias.map(c => [c.id, c.nombre])].map(([v, t]) => `<option value="${esc(v)}" ${v === catVista ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label><p class="error"></p><div id="lista"></div>
   <div class="fila"><button class="pri" id="act">Actualizar</button><button id="puerta">Ir a portería</button></div><details class="caja"><summary>Más opciones</summary><button id="avisos">Activar avisos en este ${movil ? "celular" : "equipo"}</button><button id="excel">Descargar para Excel</button><button id="chau">Cerrar sesión</button></details>`);
@@ -20,6 +20,18 @@ async function panel() {
   };
   if (antes) $("#q").value = antes.q;
   pintar(); $("#q").oninput = pintar;
+  tocar(".ayuda", () => ayuda([
+    ["Pendientes", "La gente que se registró y espera tu aprobación. Elegí la categoría y tocá Aprobar, o Rechazar."],
+    ["Todos", "Todas las personas. Podés buscar por nombre o DNI y filtrar por categoría."],
+    ["Dar de baja", "La persona deja de poder entrar."],
+    ["Clave olvidada", "Te da un código para pasarle a la persona, así elige una clave nueva."],
+    ["Borrar", "Elimina a la persona. Usalo solo si estás seguro."],
+    ["Caja", "Lo cobrado cada día. Desde ahí podés anular un cobro mal hecho o bajarlo para Excel."],
+    ["Ajustes", "Precios, invitados y reglas de entrada. Acordate de guardar."],
+    ["Actualizar", "Trae las novedades."],
+    ["Ir a portería", "Para cobrar y controlar la entrada vos mismo."],
+    ["Más opciones", "Activar avisos, bajar la lista de personas para Excel y cerrar sesión."]
+  ]));
   $("#filtro").onchange = e => { catVista = e.target.value; pintar(); };
   if (antes) scrollTo(0, antes.y);
   document.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { pest = b.dataset.p; panel(); });
