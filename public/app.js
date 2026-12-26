@@ -32,7 +32,7 @@ async function derivar(dni, clave) {
 function pantalla(html) { clearInterval(reloj); camara?.getTracks().forEach(t => t.stop()); camara = null; app.innerHTML = html; scrollTo(0, 0); }
 const avisoError = e => { const p = $(".error"); p ? (p.textContent = e.message) : alert(e.message); };
 const tocar = (s, fn) => { const b = $(s); if (b) b.onclick = () => Promise.resolve(fn(b)).catch(avisoError); };
-const enviar = fn => { const f = $("form"); f.onsubmit = async e => { e.preventDefault(); const b = f.querySelector(".pri"); b.disabled = true; $(".error").textContent = ""; try { await fn(f.elements); } catch (x) { avisoError(x); } b.disabled = false; }; };
+const enviar = fn => { const f = $("form"); f.onsubmit = async e => { e.preventDefault(); const b = f.querySelector(".pri") || f.querySelector("button:not([type=button])"); b.disabled = true; $(".error").textContent = ""; try { await fn(f.elements); } catch (x) { avisoError(x); } b.disabled = false; }; };
 const salir = async () => { if (sesion?.rol !== "persona") { await enviarCola(); if ((await pendientes()).some(i => !i.error)) return alert("Hay ingresos sin enviar. Buscá señal antes de cerrar sesión."); }
   if (!confirm("¿Cerrar sesión?")) return; await api("salir").catch(() => {}); entrar(null); inicio(); };
 
@@ -100,8 +100,12 @@ const DURA_QR = 300000;
 async function mostrarQR(p, nuevo) {
   let t = guardado("qrt");
   if (nuevo || !t) guardar("qrt", t = Date.now());
-  const texto = `CAMP:${p.id}:${t}:${(await huella((await huella(p.qr)) + ":" + t)).slice(0, 32)}`;
   const caja = $("#acceso"); if (!caja) return;
+  // una copia guardada con el formato anterior no puede firmar: hace falta conectarse una vez
+  if (!p.qr?.d) { caja.innerHTML = '<div class="vencido" role="alert"><b>Conectate y tocá Actualizar</b></div>'; return; }
+  const clave = await crypto.subtle.importKey("jwk", p.qr, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const firma = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, clave, new TextEncoder().encode(p.id + ":" + t));
+  const texto = `CAMP:${p.id}:${t}:${btoa(String.fromCharCode(...new Uint8Array(firma)))}`;
   clearInterval(reloj);
   const tic = () => {
     const queda = Math.ceil((t + DURA_QR - Date.now()) / 1000);

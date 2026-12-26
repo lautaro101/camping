@@ -55,6 +55,12 @@ async function ponerAlDia() {
 addEventListener("online", ponerAlDia);
 setInterval(() => { if ($("#estado") && !document.hidden) ponerAlDia(); }, 300000);
 // con señal pregunta al servidor; sin señal usa la copia del celular
+async function firmaValida(p, t, firma) {
+  try {
+    const clave = await crypto.subtle.importKey("jwk", p.pub, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+    return await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, clave, Uint8Array.from(atob(firma), c => c.charCodeAt(0)), new TextEncoder().encode(p.id + ":" + t));
+  } catch { return false; }
+}
 async function buscar({ qr, dni }) {
   try { return await api("buscar", { qr, dni }, 5000); }
   catch (e) {
@@ -62,7 +68,8 @@ async function buscar({ qr, dni }) {
     const L = await lista(), [, id, t, firma] = (qr || "").split(":");
     const p = L.find(x => qr ? x.id === id : x.dni === dni.replace(/\D/g, ""));
     if (p && qr) {
-      if (!firma || (await huella(p.h + ":" + t)).slice(0, 32) !== firma) throw new Error("Código QR inválido.");
+      if (!p.pub) throw new Error("La lista es vieja: conectate para actualizarla.");
+      if (!firma || !await firmaValida(p, t, firma)) throw new Error("Código QR inválido.");
       const edad = Date.now() - Number(t);
       if (edad > DURA_QR || edad < -120000) throw new Error("QR vencido: que genere uno nuevo.");
     }

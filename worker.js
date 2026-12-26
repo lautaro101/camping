@@ -3,6 +3,24 @@ import { PRECIOS } from "./precios.js";
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const error = (e, s = 400) => json({ error: e }, s);
 const sha = async t => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map(x => x.toString(16).padStart(2, "0")).join("");
+// cada tarjeta tiene su par de claves: la privada va solo al dueño, portería recibe la pública
+const b64 = a => btoa(String.fromCharCode(...new Uint8Array(a)));
+const desde64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+const EC = { name: "ECDSA", namedCurve: "P-256" }, FIRMA = { name: "ECDSA", hash: "SHA-256" };
+async function llave(env, p) {
+  if (p.qr.startsWith("{")) return JSON.parse(p.qr);
+  const par = await crypto.subtle.generateKey(EC, true, ["sign", "verify"]);
+  const k = await crypto.subtle.exportKey("jwk", par.privateKey);
+  await env.DB.prepare("UPDATE personas SET qr = ? WHERE id = ? AND qr = ?").bind(JSON.stringify(k), p.id, p.qr).run();
+  return JSON.parse((await env.DB.prepare("SELECT qr FROM personas WHERE id = ?").bind(p.id).first()).qr);
+}
+const publicaDe = k => ({ kty: k.kty, crv: k.crv, x: k.x, y: k.y });
+async function firmaValida(env, p, t, firma) {
+  try {
+    const clave = await crypto.subtle.importKey("jwk", publicaDe(await llave(env, p)), EC, false, ["verify"]);
+    return await crypto.subtle.verify(FIRMA, clave, desde64(firma), new TextEncoder().encode(p.id + ":" + t));
+  } catch { return false; }
+}
 const azar = (n = 32) => [...crypto.getRandomValues(new Uint8Array(n))].map(x => x.toString(16).padStart(2, "0")).join("");
 const txt = (v, n = 60) => String(v ?? "").trim().slice(0, n);
 const soloNum = v => String(v ?? "").replace(/\D/g, "");
@@ -144,7 +162,7 @@ const rutas = {
   persona: {
     async yo(b, env, ctx, s) {
       const p = await persona(env, "id", s.quien);
-      return p ? json({ ...completa(p), qr: p.qr, categoriaNombre: (await precios(env)).categorias.find(c => c.id === p.categoria)?.nombre || "" }) : error("Tu registro fue dado de baja.", 401);
+      return p ? json({ ...completa(p), qr: await llave(env, p), categoriaNombre: (await precios(env)).categorias.find(c => c.id === p.categoria)?.nombre || "" }) : error("Tu registro fue dado de baja.", 401);
     },
     async avisame(b, env, ctx, s) {
       if (b.endpoint) {
@@ -220,10 +238,10 @@ const rutas = {
   },
   porteria: {
     async buscar(b, env) {   // por QR escaneado o por DNI
-      const [, id, t, firma] = String(b.qr || "").slice(0, 120).split(":");
+      const [, id, t, firma] = String(b.qr || "").slice(0, 200).split(":");
       const p = b.qr ? await persona(env, "id", txt(id)) : await persona(env, "dni", soloNum(b.dni));
       if (b.qr && p) {   // el QR tiene que estar firmado y tener menos de 5 minutos
-        if (!firma || (await sha((await sha(p.qr)) + ":" + t)).slice(0, 32) !== firma) return error("Código QR inválido.");
+        if (!firma || !await firmaValida(env, p, t, firma)) return error("Código QR inválido.");
         const edad = Date.now() - Number(t);
         if (edad > 300000 || edad < -120000) return error("QR vencido: que genere uno nuevo.", 410);
       }
@@ -234,7 +252,7 @@ const rutas = {
       const H = await deHoy(env);
       const P = await precios(env);
       P.feriados = [...new Set([...(P.feriados || []), ...await feriadosWeb(env)])];
-      return json({ precios: P, personas: await Promise.all(r.map(async p => ({ id: p.id, dni: p.dni, nombre: p.nombre, apellido: p.apellido, estado: p.estado, categoria: p.categoria, familia: JSON.parse(p.familia), h: await sha(p.qr), v: p.v, hoy: H.filter(i => i.persona === p.id) }))) });
+      return json({ precios: P, personas: await Promise.all(r.map(async p => ({ id: p.id, dni: p.dni, nombre: p.nombre, apellido: p.apellido, estado: p.estado, categoria: p.categoria, familia: JSON.parse(p.familia), pub: publicaDe(await llave(env, p)), v: p.v, hoy: H.filter(i => i.persona === p.id) }))) });
     },
     async fotos(b, env) {
       const ids = (Array.isArray(b.ids) ? b.ids : []).slice(0, 25).map(x => txt(x));
